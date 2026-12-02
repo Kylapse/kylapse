@@ -11,6 +11,16 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import org.json.JSONObject;
 import android.webkit.CookieManager;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebResourceError;
@@ -45,7 +55,9 @@ import java.util.regex.Pattern;
 /**
  * Kylapse: abre Synapse (HSJD) dentro de la app y carga el programa Kylapse
  * (https://kylapse.github.io/kylapse/sm.js) en la lista de trabajo y en el visor.
- * La app no guarda ni envía datos: el inicio de sesión y las imágenes van directo a Synapse.
+ * La app no envía datos a ningún otro lugar: el inicio de sesión y las imágenes van directo a Synapse.
+ * Si el usuario inicia sesión, su usuario y contraseña quedan guardados solo en este teléfono, cifrados con el
+ * almacén de llaves de Android, para rellenar el formulario la próxima vez.
  */
 public class MainActivity extends Activity {
     private static final String[][] HOSPITALS = {
@@ -66,6 +78,19 @@ public class MainActivity extends Activity {
         "s.src='https://kylapse.github.io/kylapse/sm.js?v='+Date.now();" +
         "s.onerror=function(){window.__KYL_LOADING=0};" +
         "(document.body||document.documentElement).appendChild(s)})();";
+
+    /** En la pantalla de inicio de sesión: rellena con lo guardado y guarda lo que el usuario escribe al entrar. */
+    private static final String CRED_JS =
+        "(function(){if(window.__KYL_CRED||!window.KylCred)return;window.__KYL_CRED=1;" +
+        "var u=document.querySelector('#username,input[name=username]'),p=document.querySelector('input[type=password]');if(!u||!p)return;" +
+        "var setv=function(el,v){var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(el,v);" +
+        "el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))};" +
+        "try{var c=JSON.parse(KylCred.get()||'null');if(c&&c.u&&!u.value&&!p.value){setv(u,c.u);setv(p,c.p||'')}}catch(e){}" +
+        "var save=function(){try{if(u.value&&p.value)KylCred.save(u.value,p.value)}catch(e){}};" +
+        "document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('#login-btn,button[type=submit],input[type=submit]'))save()},true);" +
+        "document.addEventListener('keydown',function(e){if(e.key==='Enter')save()},true);" +
+        "document.addEventListener('submit',save,true);})();";
+    private volatile String pageHost = "";
 
     private WebView web;
     private SharedPreferences prefs;
@@ -128,6 +153,8 @@ public class MainActivity extends Activity {
                 WebSettingsCompat.setRequestedWithHeaderOriginAllowList(s, Collections.emptySet());
         } catch (Throwable ignored) { }
 
+        web.addJavascriptInterface(new CredBridge(), "KylCred");
+
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(web, true);
@@ -164,7 +191,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                if (url != null) noteAuth(Uri.parse(url));
+                if (url != null) { Uri pu = Uri.parse(url); pageHost = pu.getHost() == null ? "" : pu.getHost(); noteAuth(pu); }
             }
 
             @Override
@@ -381,6 +408,21 @@ public class MainActivity extends Activity {
             b.setOnClickListener(v -> chooseHospital(target));
             chooser.addView(b, lp);
         }
+        Button forget = new Button(this);
+        forget.setText("Olvidar usuario y contraseña guardados");
+        forget.setAllCaps(false);
+        forget.setTextSize(14);
+        forget.setTextColor(Color.parseColor("#9AB0AB"));
+        forget.setBackgroundColor(Color.TRANSPARENT);
+        forget.setOnClickListener(v -> {
+            SharedPreferences.Editor e = prefs.edit();
+            for (String k : prefs.getAll().keySet()) if (k.startsWith("cred_")) e.remove(k);
+            e.apply();
+            forget.setText("Listo: ya no hay contraseñas guardadas");
+        });
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(-1, -2);
+        flp.setMargins(0, 50, 0, 0);
+        chooser.addView(forget, flp);
         chooser.setVisibility(View.GONE);
         root.addView(chooser, new FrameLayout.LayoutParams(-1, -1));
     }
@@ -423,7 +465,7 @@ public class MainActivity extends Activity {
         String path = u.getPath() == null ? "" : u.getPath().toLowerCase();
         if (!isSynapse(u.getHost())) return;
         String p0 = u.getPath() == null ? "" : u.getPath().toLowerCase();
-        if (p0.startsWith("/synapsesignon")) web.evaluateJavascript(ZOOM_LOGIN, null);
+        if (p0.startsWith("/synapsesignon")) { web.evaluateJavascript(ZOOM_LOGIN, null); web.evaluateJavascript(CRED_JS, null); }
         boolean worklist = path.startsWith("/workflowui") && !path.contains("powerjacket");
         boolean viewer = path.startsWith("/imageviewer/");
         if (worklist || viewer) web.evaluateJavascript(LOADER, null);
@@ -457,6 +499,58 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
+    }
+
+    /** Puente para la pantalla de inicio de sesión. Solo responde cuando la página abierta es un Synapse. */
+    private class CredBridge {
+        @JavascriptInterface
+        public String get() {
+            String h = pageHost;
+            if (!isSynapse(h)) return "";
+            String v = prefs.getString("cred_" + h, null);
+            if (v == null) return "";
+            try { return decrypt(v); } catch (Exception e) { return ""; }
+        }
+
+        @JavascriptInterface
+        public void save(String user, String pass) {
+            String h = pageHost;
+            if (!isSynapse(h) || user == null || pass == null || user.isEmpty() || pass.isEmpty()) return;
+            try {
+                JSONObject o = new JSONObject();
+                o.put("u", user);
+                o.put("p", pass);
+                prefs.edit().putString("cred_" + h, encrypt(o.toString())).apply();
+            } catch (Exception ignored) { }
+        }
+    }
+
+    private static final String KEY_ALIAS = "kylapse_cred";
+
+    private static SecretKey credKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(KEY_ALIAS)) return ((KeyStore.SecretKeyEntry) ks.getEntry(KEY_ALIAS, null)).getSecretKey();
+        KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        kg.init(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .build());
+        return kg.generateKey();
+    }
+
+    private static String encrypt(String plain) throws Exception {
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, credKey());
+        byte[] ct = c.doFinal(plain.getBytes("UTF-8"));
+        return Base64.encodeToString(c.getIV(), Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
+    }
+
+    private static String decrypt(String stored) throws Exception {
+        String[] parts = stored.split(":");
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE, credKey(), new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
+        return new String(c.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), "UTF-8");
     }
 
     @Override

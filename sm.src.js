@@ -38,7 +38,21 @@ function viewerTools(){
   const svg=r=>'<svg viewBox="0 0 22 16" width="1.4em" height="1em" style="vertical-align:-.15em;margin-right:.5em" fill="none" stroke="currentColor" stroke-width="1.8">'+r+'</svg>';
   const I1=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/>'),I2=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M1 8h20"/>'),I3=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M11 1v14"/>');
   const plane=a=>{if(!act(a))pick('eje',[['Esta versión de Synapse no permite cambiar el eje desde Kylapse']])};
-  const openLayout=()=>pick('lay',[['1 imagen',()=>layout('1x1'),I1],['2 imágenes, una sobre otra',()=>layout('2x1'),I2],['2 imágenes, lado a lado',()=>layout('1x2'),I3]]);
+  const I4=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M1 5.7h20M1 10.3h20"/>'),I5=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M7.7 1v14M14.3 1v14"/>');
+  const openLayout=()=>pick('lay',[['1 imagen',()=>layout('1x1'),I1],['2 imágenes, una sobre otra',()=>layout('2x1'),I2],['2 imágenes, lado a lado',()=>layout('1x2'),I3],['3 imágenes, una sobre otra',()=>layout('3x1'),I4],['3 imágenes, lado a lado',()=>layout('1x3'),I5]]);
+  const KEYS=[['Bone','Numpad0','0',96],['Abdomen','Numpad1','1',97],['Lung','Numpad2','2',98]];
+  const openWin=()=>{const m=D.querySelector('ul.dropdown-context.ImageArea');let api=false;try{api=!!fujifilm.synapse.viewer.ViewerHost.instance}catch(e){}
+   const items=[];if(m&&api){const seen=new Set();m.querySelectorAll('li[class^=TP_]').forEach(li=>{const a=li.getAttribute('action'),p=li.getAttribute('parameters');if(a!='ImgPresetSpecific'||!p)return;
+     const sp=[...li.querySelectorAll('span')].filter(x=>!/cm-icon|shortcut/.test(x.className)).map(x=>x.textContent.trim()).find(Boolean);const sc=li.querySelector('.floatRight_shortcut');
+     const n=(sp||li.textContent).replace(/\s+/g,' ').trim();if(!n||seen.has(n))return;seen.add(n);items.push([n+(sc&&/\d/.test(sc.textContent)?'  ·  '+sc.textContent.trim().split(' ')[0]:''),()=>act(a,p)])})}
+   if(!items.length)KEYS.forEach(([n,c,k,kc])=>items.push([n,()=>key(c,k,kc)]));
+   items.unshift(['Toca primero la imagen que quieres cambiar']);items.push(['Inicial',()=>{if(!(api&&act('Revert')))key('Numpad9','9',105)}]);pick('win',items)};
+  const goStudy=it=>{try{if(window.opener&&!window.opener.closed&&window.opener.__SMopen){window.opener.__SMopen(it);return}}catch(e){}
+   if(typeof studyCtx!='function'){pick('exa',[['No pude cambiar de examen desde aquí. Vuelve a la lista de Kylapse.']]);return}
+   studyCtx(it).then(()=>{location.href='/ImageViewer/layout'})};
+  const openExams=()=>{let l=null;try{l=JSON.parse(localStorage.getItem('kyl_list')||'null')}catch(e){}
+   if(!l||!l.items||!l.items.length){pick('exa',[['No tengo la lista de exámenes de este paciente. Ábrelo desde la búsqueda de Kylapse.']]);return}
+   pick('exa',[[(l.name||'Paciente')+' · '+l.items.length+' examen(es) con imágenes'],...l.items.map(it=>[(it.instanceEUID==l.cur?'● ':'')+it.fecha+' · '+(it.procedureModality||'')+' · '+(it.procedureDescription||'')+' ('+it.studyImageCount+')',()=>{if(it.instanceEUID!=l.cur)goStudy(it)}])])};
   const openAxis=()=>pick('eje',[['Toca primero la imagen que quieres cambiar'],['Axial',()=>plane('Axial')],['Sagital',()=>plane('Sagittal')],['Coronal',()=>plane('Coronal')]]);
   const openSeries=()=>{if(panel.style.display=='flex'&&panel.dataset.k=='ser'){hideP();return}panel.dataset.k='ser';
   const all=[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.offsetParent&&c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText'));
@@ -70,8 +84,8 @@ function viewerTools(){
  const row=(...b)=>{const r=D.createElement('div');r.className='r';r.append(...b);return r};
  const lay=mk('',0,openLayout);lay.innerHTML=svg('<rect x="1" y="1" width="9" height="14" rx="1.5"/><rect x="12" y="1" width="9" height="14" rx="1.5"/>').replace('margin-right:.5em','margin-right:.15em')+'▾';lay.setAttribute('aria-label','Distribución');
  bar.append(
-  row(mk('Bone','p',()=>key('Numpad0','0',96)),mk('Abdomen','p',()=>key('Numpad1','1',97)),mk('Lung','p',()=>key('Numpad2','2',98)),mk('Inicial','p',()=>key('Numpad9','9',105))),
-  row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),mk('Series',0,openSeries),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
+  row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series',0,openSeries),mk('ROI',0,()=>key('KeyE','e',69))),
+  row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
  pill.addEventListener('click',()=>{if(Date.now()-(+pill.dataset.t||0)<700)return;bar.style.display='flex';pill.style.display='none'});
  D.body.append(panel,bar,pill);
  window.__SMV={show:()=>{bar.style.display='flex';pill.style.display='none'}};
@@ -195,28 +209,38 @@ function card(r){
   rep);
  return c;
 }
-function openImgs(r,btn){
+function studyCtx(r){
  const ds=r.dataSource||'SJDPACS',LID='/Synapse/All Studies',N='_NO_BROADCAST';
- if(!window.dcm||!dcm.cc){btn.textContent='Abre Kylapse desde la lista de trabajo';return}
- const w=window.__KYL_APP?null:window.open('about:blank','smviewer');
- if(!window.__KYL_APP&&!w){btn.textContent='Chrome bloqueó la pestaña: permite ventanas emergentes';return}
  const ctx=fetch('/api/WorkflowEngine/Worklist/PatientContext?identifier='+encodeURIComponent(LID)+'&global=true',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({AutoCompare:null,OnlyQR:false,Prefetch:true,Culture:'es-ES',Identifier:'AllStudiesGroupedByPatientUuid',PatientUUID:r.patientUUID,DataSource:ds,StudyUid:+r.studyUID||0,StudyInstanceUid:r.instanceEUID,TargetDataSources:[ds],FetchFastDs:true,Modality:r.procedureModality,Comparisons:null,CompareAll:true})}).catch(()=>{});
- const DK=(dcm.clinicalContext&&dcm.clinicalContext.DefaultKeys)||{},pid=JSON.stringify({patientUuid:r.patientUUID,dataSource:ds});
+ const DK=(window.dcm&&dcm.clinicalContext&&dcm.clinicalContext.DefaultKeys)||{},pid=JSON.stringify({patientUuid:r.patientUUID,dataSource:ds});
  const kv={uiReloadState:JSON.stringify({concurrencyDisplayed:true,pjOpener:0}),currentStudyData:JSON.stringify({modality:r.procedureModality,status:'Finalizado',studyRowIdentifier:null,updateWlHeaderStyle:true,workflowType:-1}),
   currentWorklistSourceId:'0',inFavorites:'false',currentStudyUid:String(r.studyUID),accessionNumber:String(r.risStudyEUID||''),isGlobal:'false',listIdentifier:LID,isvna:'false',
   CurrentDataSource:ds,currentStudyBaseIdentifier:LID,blockF8F9:'false',currentPatientUuid:pid};
  if(DK.CURRENTPATIENTID)kv[DK.CURRENTPATIENTID]=pid;
  const su=JSON.stringify({studyInstanceId:r.instanceEUID,dataSource:ds});
  try{localStorage.setItem('kyl_ctx',JSON.stringify({t:Date.now(),kv:Object.assign({currentStudyUuid:su},kv)}))}catch(e){}
+ try{const l=JSON.parse(localStorage.getItem('kyl_list')||'null');if(l){l.cur=r.instanceEUID;localStorage.setItem('kyl_list',JSON.stringify(l))}}catch(e){}
  try{const cc=dcm.cc;cc.beginTransaction();
   for(const k in kv)cc.setValue(k,kv[k],N);
   cc.setValue('currentStudyUuid',su,'StudyChange');
   cc.endTransaction()}catch(e){}
  fetch('/ViewerService/api/study/prefetch?studyUid='+encodeURIComponent(r.instanceEUID)+'&dataSource='+encodeURIComponent(ds)).catch(()=>{});
- ctx.then(()=>{
+ return ctx;
+}
+function saveList(r){
+ try{const k=pkey(r);const items=allRows.filter(x=>pkey(x)==k&&(x.studyImageCount||0)>0).sort((a,b)=>String(b.displayTimestamp).localeCompare(String(a.displayTimestamp)))
+  .map(x=>({instanceEUID:x.instanceEUID,studyUID:x.studyUID,patientUUID:x.patientUUID,dataSource:x.dataSource,procedureModality:x.procedureModality,risStudyEUID:x.risStudyEUID,procedureDescription:x.procedureDescription,studyImageCount:x.studyImageCount,fecha:(typeof fdate=='function'?fdate(x.displayTimestamp).split(' ')[0]:String(x.displayTimestamp||'').slice(0,10))}));
+  localStorage.setItem('kyl_list',JSON.stringify({name:r.patientFullName||'',cur:r.instanceEUID,items}))}catch(e){}
+}
+function openImgs(r,btn){
+ if(!window.dcm||!dcm.cc){btn.textContent='Abre Kylapse desde la lista de trabajo';return}
+ const w=window.__KYL_APP?null:window.open('about:blank','smviewer');
+ if(!window.__KYL_APP&&!w){btn.textContent='Chrome bloqueó la pestaña: permite ventanas emergentes';return}
+ if(allRows.some(x=>x.instanceEUID==r.instanceEUID))saveList(r);
+ studyCtx(r).then(()=>{
   if(window.__KYL_APP){location.href='/ImageViewer/layout';return}
   w.location.href='/ImageViewer/layout';
-  const code='('+viewerTools+')()';let k=0;
+  const code='var studyCtx='+studyCtx+';('+viewerTools+')()';let k=0;
   const iv=setInterval(()=>{k++;try{if(w.closed||k>240){clearInterval(iv);return}const d=w.document;if(d.body&&d.querySelector('.TileView_IV')&&!w.__SMV&&w.location.pathname.indexOf('/ImageViewer/')==0){const s=d.createElement('script');s.textContent=code;d.body.append(s);s.remove();clearInterval(iv)}}catch(e){}},500);
  });
 }
@@ -240,5 +264,5 @@ function fit(){const sw=(screen&&screen.width)||innerWidth,z=innerWidth/sw;root.
 addEventListener('resize',()=>{if(root.isConnected)fit()});
 function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){inp.value=last;run()}else setTimeout(()=>inp.focus(),50)}
 function close(){root.remove();document.documentElement.style.overflow='';if(vpOld!=null)vp.content=vpOld;if(window.__KYL_APP)document.body.append(reo)}
-window.__SM={open,close,search};open();
+window.__SM={open,close,search};window.__SMopen=r=>openImgs(r,{textContent:''});open();
 })();
