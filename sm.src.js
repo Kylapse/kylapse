@@ -3,6 +3,8 @@ function viewerTools(){
  if(window.__SMV){window.__SMV.show();return}
  const D=document,S=Math.max(1,Math.min(3,innerWidth/((screen&&screen.width)||innerWidth)));
  let tile=null;const errs=[];
+ addEventListener('error',e=>{const t=e.target,u=t&&t!==window&&String(t.src||'');if(u&&/\/ImageViewer\/[^?]*\.js/i.test(u)){let n=0;try{n=+sessionStorage.getItem('kyl_rl')||0}catch(x){}
+  if(n<3){try{sessionStorage.setItem('kyl_rl',n+1)}catch(x){}setTimeout(()=>{try{panel.replaceChildren();const h=D.createElement('div');h.className='h';h.textContent='Se cortó la descarga del visor. Reintentando ('+(n+1)+'/3)…';panel.append(h);panel.style.display='flex'}catch(x){}setTimeout(()=>location.reload(),1200)},300)}}},true);
  addEventListener('error',e=>{const t=e.target;errs.push(t&&t!==window&&(t.src||t.href)?'recurso '+String(t.src||t.href).split('?')[0].split('/').slice(-2).join('/'):(e.message||'')+' '+String(e.filename||'').split('?')[0].split('/').pop()+':'+e.lineno+(e.error&&e.error.stack?' ['+fr(e.error.stack)+']':''))},true);
  const fr=st=>String(st||'').split('\n').filter(l=>/\bat\b/.test(l)).slice(0,4).map(l=>l.trim().replace(/^at /,'').replace(/https?:\/\/[^\s)]*\//g,'').replace(/\?[^:)\s]*/g,'')).join(' < ');
  try{const LMp=fujifilm.synapse.viewer.LayoutManager.prototype;if(LMp.initiallyOpenPowerJacket)LMp.initiallyOpenPowerJacket=function(){}}catch(e){}
@@ -94,8 +96,8 @@ function viewerTools(){
    const rs=performance.getEntriesByType('resource');const bad=rs.filter(r=>r.responseStatus>=400).map(r=>r.responseStatus+' '+r.name.split('?')[0].split('/').slice(-2).join('/'));
    const ctx=Object.keys(localStorage).filter(k=>/currentStudyUid|currentPatientUuid|currentStudyData/i.test(k)).length;
    return ['api:'+api,'mvm:'+mvm,'el:'+D.getElementsByTagName('*').length,'cv:'+D.querySelectorAll('canvas').length,'tiles:'+D.querySelectorAll('.TileView_IV').length,gl,'ctx:'+ctx,'res:'+rs.length,'fallas:'+(bad.slice(-5).join(', ')||'0'),'sust:'+subs,'err:'+(errs.slice(-4).map(x=>x.slice(0,360)).join(' / ')||'0'),innerWidth+'x'+innerHeight,/Mobile/.test(navigator.userAgent)?'movil':'escritorio'].join(' | ')};
-  setTimeout(()=>{if([...D.querySelectorAll('.TileView_IV')].some(vis))return;const mob=/Mobile/.test(navigator.userAgent);
-   pick('diag',[['El visor no cargó imágenes.'+(mob?' Synapse ve este navegador como celular: en Chrome activa "Sitio de escritorio" (menú ⋮) y vuelve a abrir el examen.':' Mándale una captura de esto a Alberto.')],['Datos: '+diag()],['Reintentar',()=>location.reload()],['Cerrar',()=>{}]])},25000);
+  setTimeout(()=>{if([...D.querySelectorAll('.TileView_IV')].some(vis)){try{sessionStorage.removeItem('kyl_rl')}catch(x){}return}const mob=/Mobile/.test(navigator.userAgent);
+   pick('diag',[['El visor no cargó imágenes.'+(mob?' Synapse ve este navegador como celular: en Chrome activa "Sitio de escritorio" (menú ⋮) y vuelve a abrir el examen.':' Mándale una captura de esto a Alberto.')],['Si estás con datos móviles, el visor de Synapse pesa varios MB y puede cortarse: prueba con WiFi o toca Reintentar.'],['Datos: '+diag()],['Reintentar',()=>{try{sessionStorage.removeItem('kyl_rl')}catch(x){}location.reload()}],['Cerrar',()=>{}]])},25000);
 }
 if(/^\/ImageViewer\//i.test(location.pathname)){viewerTools();return}
 if(window.__SM){window.__SM.open();return}
