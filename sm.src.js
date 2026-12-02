@@ -86,9 +86,10 @@ function viewerTools(){
  const row=(...b)=>{const r=D.createElement('div');r.className='r';r.append(...b);return r};
  const lay=mk('',0,openLayout);lay.innerHTML=svg('<rect x="1" y="1" width="9" height="14" rx="1.5"/><rect x="12" y="1" width="9" height="14" rx="1.5"/>').replace('margin-right:.5em','margin-right:.15em')+'▾';lay.setAttribute('aria-label','Distribución');
  let tool=null,tgt=null;const TOOLS={roi:['AnnEllipse','KeyE','e',69],rul:['AnnRuler','KeyR','r',82]};
- const setTool=k=>{const was=tool;tool=null;roiB.classList.remove('on');rulB.classList.remove('on');if(was){act('DefaultCLM')}
-  if(!k||was===k)return;const T=TOOLS[k];if(!act(T[0]))key(T[1],T[2],T[3]);tool=k;(k=='roi'?roiB:rulB).classList.add('on')};
- const roiB=mk('ROI',0,()=>setTool('roi')),rulB=mk('Regla',0,()=>setTool('rul'));
+ const setTool=k=>{const was=tool;tool=null;medB.classList.remove('on');medB.textContent='Medir ▾';if(was){act('DefaultCLM')}
+  if(!k||was===k)return;const T=TOOLS[k];if(!act(T[0]))key(T[1],T[2],T[3]);tool=k;medB.classList.add('on');medB.textContent=(k=='roi'?'ROI':'Regla')+' ●'};
+ const openMed=()=>pick('med',[['Elige, toca la imagen y arrastra el dedo. Queda encendido hasta que lo apagues.'],[(tool=='roi'?'● ':'')+'ROI',()=>setTool(tool=='roi'?null:'roi'),0,tool=='roi'?'#E9E4A6':0],[(tool=='rul'?'● ':'')+'Regla',()=>setTool(tool=='rul'?null:'rul'),0,tool=='rul'?'#E9E4A6':0],...(tool?[['Apagar',()=>setTool(null)]]:[])]);
+ const medB=mk('Medir ▾','p',openMed);
  const fire=(ty,t,el)=>{const o={bubbles:true,cancelable:true,view:window,clientX:t.clientX,clientY:t.clientY,screenX:t.screenX,screenY:t.screenY,button:0,buttons:ty=='mouseup'?0:1,detail:1};(el||D.elementFromPoint(t.clientX,t.clientY)||D.body).dispatchEvent(new MouseEvent(ty,o))};
  addEventListener('touchstart',e=>{if(!tool||e.touches.length!=1)return;const t=e.touches[0],el=D.elementFromPoint(t.clientX,t.clientY);if(!el||el.closest('#smv,#smvser,#smvpill')||!el.closest('.TileView_IV'))return;
   e.preventDefault();e.stopImmediatePropagation();tgt=el;fire('mousemove',t,el);fire('mousedown',t,el)},{capture:true,passive:false});
@@ -96,7 +97,7 @@ function viewerTools(){
  const endT=e=>{if(!tgt)return;e.preventDefault();e.stopImmediatePropagation();const t=e.changedTouches[0];fire('mouseup',t,tgt);fire('click',t,tgt);tgt=null};
  addEventListener('touchend',endT,{capture:true,passive:false});addEventListener('touchcancel',endT,{capture:true,passive:false});
  bar.append(
-  row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series',0,openSeries),roiB,rulB),
+  row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series','p',openSeries),medB),
   row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
  pill.addEventListener('click',()=>{if(Date.now()-(+pill.dataset.t||0)<700)return;bar.style.display='flex';pill.style.display='none'});
  D.body.append(panel,bar,pill);
