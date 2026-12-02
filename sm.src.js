@@ -41,7 +41,7 @@ function viewerTools(){
   const I1=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/>'),I2=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M1 8h20"/>'),I3=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M11 1v14"/>');
   const plane=a=>{if(!act(a))pick('eje',[['Esta versión de Synapse no permite cambiar el eje desde Kylapse']])};
   const I4=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M1 5.7h20M1 10.3h20"/>'),I5=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M7.7 1v14M14.3 1v14"/>');
-  const openLayout=()=>pick('lay',[['1 imagen',()=>layout('1x1'),I1],['2 imágenes, una sobre otra',()=>layout('2x1'),I2],['2 imágenes, lado a lado',()=>layout('1x2'),I3],['3 imágenes, una sobre otra',()=>layout('3x1'),I4],['3 imágenes, lado a lado',()=>layout('1x3'),I5]]);
+  const openLayout=()=>pick('lay',[['1 imagen',()=>layout('1x1'),I1],['2 imágenes, una sobre otra',()=>layout('2x1'),I2],['2 imágenes, lado a lado',()=>layout('1x2'),I3],['3 imágenes, lado a lado',()=>layout('1x3'),I5]]);
   const KEYS=[['Bone','Numpad0','0',96],['Abdomen','Numpad1','1',97],['Lung','Numpad2','2',98]];
   const openWin=()=>{const m=D.querySelector('ul.dropdown-context.ImageArea');let api=false;try{api=!!fujifilm.synapse.viewer.ViewerHost.instance}catch(e){}
    const items=[];if(m&&api){const seen=new Set();m.querySelectorAll('li[class^=TP_]').forEach(li=>{const a=li.getAttribute('action'),p=li.getAttribute('parameters');if(a!='ImgPresetSpecific'||!p)return;
