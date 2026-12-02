@@ -179,8 +179,22 @@ const chips=$('div',{class:'chips'});
 const list=$('div',{class:'list'},$('div',{class:'msg'},'Busca por RUT (con o sin puntos y guion) o por nombre: Apellido Paterno Apellido Materno, Nombres.'));
 const root=$('div',{id:'sm'},$('style',{},css),
  $('div',{class:'top'},
-  $('div',{class:'row',style:'margin-bottom:9px'},$('div',{class:'brand'},'KYL',$('span',{style:'color:#ED1A3A'},'A'),'PSE',$('span',{class:'hs'},' · '+(/^sjdpacs\./.test(location.host)?'HSJD':/^smnpacs/.test(location.host)?'SSMN':location.host.split('.')[0].toUpperCase()))),window.__KYL_APP?$('button',{class:'upd',on:{click:()=>{location.href='kylapse://hospital'}}},'Hospital'):null),
+  $('div',{class:'row',style:'margin-bottom:9px'},$('div',{class:'brand'},'KYL',$('span',{style:'color:#ED1A3A'},'A'),'PSE',$('span',{class:'hs'},' · '+(/^sjdpacs\./.test(location.host)?'HSJD':/^smnpacs/.test(location.host)?'SSMN':location.host.split('.')[0].toUpperCase()))),$('div',{style:'display:flex;gap:6px'},$('button',{class:'upd',on:{click:()=>histView()}},'Historial'),window.__KYL_APP?$('button',{class:'upd',on:{click:()=>{location.href='kylapse://hospital'}}},'Hospital'):null)),
   $('div',{class:'row'},inp,goBtn),chips),list);
+async function histView(){
+ msg('Cargando tu historial…');chips.replaceChildren();
+ const b={ForceRefresh:true,Sorts:[{Column:'last_display_timestamp',Direction:-1}],Culture:'es-ES',UserLogin:USER,WorklistType:1,TargetDataSources:[]};
+ const P=(p,body)=>fetch('/api/WorkflowEngine/Worklist/'+p+'?identifier=MyHistory&global=true',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
+ try{const r=await P('Query',b);if(!r.Succeeded)throw new Error('Synapse no entregó el historial.');
+  const recs=r.NumResults>0?(await P('Retrieve',Object.assign({Length:300,Offset:0,SessionID:r.SessionID},b))).Records||[]:[];
+  if(!recs.length){msg('Tu historial en Synapse está vacío.');return}
+  const g=new Map();recs.forEach(x=>{const k=pkey(x);if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
+  list.replaceChildren($('div',{class:'pt'},$('b',{},'Tu historial'),'Pacientes que abriste en Synapse, del más reciente al más antiguo'),...[...g.values()].map(rs=>{const x=rs[0];
+   return $('div',{class:'card'},$('div',{class:'hd',on:{click:()=>{inp.value=x.externalPatientID||x.patientFullName||'';run()}}},
+    $('div',{},$('div',{class:'desc'},x.patientFullName||'(sin nombre)'),$('div',{class:'meta'},(x.externalPatientID?x.externalPatientID+' · ':'')+'visto '+fdate(x.last_display_timestamp||x.displayTimestamp).split(' ')[0]+' · '+(x.procedureDescription||x.procedureModality||'')))))}));
+  list.scrollTop=0}
+ catch(e){msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
+}
 function msg(t,err){list.replaceChildren($('div',{class:'msg'+(err?' err':'')},t))}
 function renderChips(){const mods=['Todas',...new Set(rows.map(r=>r.procedureModality||'?'))];chips.replaceChildren(...mods.map(m=>$('button',{class:'chip'+(m==modSel?' on':''),on:{click:()=>{modSel=m;renderChips();renderList()}}},m+(m=='Todas'?' ('+rows.length+')':''))))}
 let allRows=[];
