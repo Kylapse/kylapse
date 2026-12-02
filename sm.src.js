@@ -35,8 +35,8 @@ function viewerTools(){
   const hideP=()=>{panel.style.display='none';panel.dataset.k=''};
   const showP=()=>{panel.style.bottom=(bar.offsetHeight+8)+'px';panel.style.display='flex'};
   const pick=(k,items)=>{if(panel.style.display=='flex'&&panel.dataset.k==k){hideP();return}panel.replaceChildren();panel.dataset.k=k;
-   items.forEach(([t,fn,ic])=>{if(!fn){const h=D.createElement('div');h.className='h';h.textContent=t;panel.append(h);return}
-    const b=D.createElement('button');if(ic)b.innerHTML=ic;b.append(t);b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();hideP();fn()});panel.append(b)});showP()};
+   items.forEach(([t,fn,ic,col])=>{if(!fn){const h=D.createElement('div');h.className='h';h.textContent=t;panel.append(h);return}
+    const b=D.createElement('button');if(ic)b.innerHTML=ic;b.append(t);if(col)b.style.color=col;b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();hideP();fn()});panel.append(b)});showP()};
   const svg=r=>'<svg viewBox="0 0 22 16" width="1.4em" height="1em" style="vertical-align:-.15em;margin-right:.5em" fill="none" stroke="currentColor" stroke-width="1.8">'+r+'</svg>';
   const I1=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/>'),I2=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M1 8h20"/>'),I3=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M11 1v14"/>');
   const plane=a=>{if(!act(a))pick('eje',[['Esta versión de Synapse no permite cambiar el eje desde Kylapse']])};
@@ -54,7 +54,7 @@ function viewerTools(){
    studyCtx(it).then(()=>{location.href='/ImageViewer/layout'})};
   const openExams=()=>{let l=null;try{l=JSON.parse(localStorage.getItem('kyl_list')||'null')}catch(e){}
    if(!l||!l.items||!l.items.length){pick('exa',[['No tengo la lista de exámenes de este paciente. Ábrelo desde la búsqueda de Kylapse.']]);return}
-   pick('exa',[[(l.name||'Paciente')+' · '+l.items.length+' examen(es) con imágenes'],...l.items.map(it=>[(it.instanceEUID==l.cur?'● ':'')+it.fecha+' · '+(it.procedureModality||'')+' · '+(it.procedureDescription||'')+' ('+it.studyImageCount+')',()=>{if(it.instanceEUID!=l.cur)goStudy(it)}])])};
+   pick('exa',[[(l.name||'Paciente')+' · '+l.items.length+' examen(es) con imágenes'],...l.items.map(it=>[(it.instanceEUID==l.cur?'● ':'')+it.fecha+' · '+(it.procedureModality||'')+' · '+(it.procedureDescription||'')+' ('+it.studyImageCount+')',()=>{if(it.instanceEUID!=l.cur)goStudy(it)},0,it.instanceEUID==l.cur?'#E9E4A6':0])])};
   const openAxis=()=>pick('eje',[['Toca primero la imagen que quieres cambiar'],['Axial',()=>plane('Axial')],['Sagital',()=>plane('Sagittal')],['Coronal',()=>plane('Coronal')]]);
   const openSeries=()=>{if(panel.style.display=='flex'&&panel.dataset.k=='ser'){hideP();return}panel.dataset.k='ser';
   const all=[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.offsetParent&&c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText'));
@@ -86,7 +86,7 @@ function viewerTools(){
  const row=(...b)=>{const r=D.createElement('div');r.className='r';r.append(...b);return r};
  const lay=mk('',0,openLayout);lay.innerHTML=svg('<rect x="1" y="1" width="9" height="14" rx="1.5"/><rect x="12" y="1" width="9" height="14" rx="1.5"/>').replace('margin-right:.5em','margin-right:.15em')+'▾';lay.setAttribute('aria-label','Distribución');
  bar.append(
-  row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series',0,openSeries),mk('ROI',0,()=>key('KeyE','e',69))),
+  row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series',0,openSeries),mk('ROI',0,()=>{if(!act('AnnEllipse'))key('KeyE','e',69)})),
   row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
  pill.addEventListener('click',()=>{if(Date.now()-(+pill.dataset.t||0)<700)return;bar.style.display='flex';pill.style.display='none'});
  D.body.append(panel,bar,pill);
