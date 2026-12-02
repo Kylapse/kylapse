@@ -70,9 +70,9 @@ function viewerTools(){
  const px=v=>Math.round(v*S)+'px';
  const st=D.createElement('style');st.textContent=`#smv{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(13,26,25,.95);border-top:2px solid #76D7B5;padding:${px(6)};display:flex;flex-direction:column;gap:${px(6)};font-family:Roboto,Arial,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #smv .r{display:flex;gap:${px(6)}}
-#smv button{flex:1;font-size:${px(15)};font-weight:700;padding:${px(11)} 0;border-radius:${px(9)};border:1px solid #2E4140;background:#1B2929;color:#E6EEEC;touch-action:manipulation}
+#smv button{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;font-size:${px(14)};font-weight:700;padding:${px(11)} 0;border-radius:${px(9)};border:1px solid #2E4140;background:#1B2929;color:#E6EEEC;touch-action:manipulation}
 #smv button.p{color:#76D7B5;border-color:#76D7B5}
-#smv button:active{background:#38946D;color:#FFFFFF}
+#smv button:active,#smv button.on{background:#38946D;color:#FFFFFF;border-color:#76D7B5}
 #smvser{position:fixed;left:${px(6)};right:${px(6)};bottom:${px(196)};max-height:55vh;overflow-y:auto;z-index:2147483647;background:rgba(13,26,25,.97);border:2px solid #76D7B5;border-radius:${px(12)};padding:${px(8)};display:none;flex-direction:column;gap:${px(6)};font-family:Roboto,Arial,sans-serif}
 #smvser .h{color:#9AB0AB;font-size:${px(13)};padding:${px(4)} ${px(2)} 0}
 #smvser button{font-size:${px(15)};font-weight:600;text-align:left;padding:${px(12)};border-radius:${px(9)};border:1px solid #2E4140;background:#1B2929;color:#E6EEEC}
@@ -85,9 +85,19 @@ function viewerTools(){
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,stop));b.addEventListener('click',e=>e.preventDefault());return b};
  const row=(...b)=>{const r=D.createElement('div');r.className='r';r.append(...b);return r};
  const lay=mk('',0,openLayout);lay.innerHTML=svg('<rect x="1" y="1" width="9" height="14" rx="1.5"/><rect x="12" y="1" width="9" height="14" rx="1.5"/>').replace('margin-right:.5em','margin-right:.15em')+'▾';lay.setAttribute('aria-label','Distribución');
+ let tool=null,tgt=null;const TOOLS={roi:['AnnEllipse','KeyE','e',69],rul:['AnnRuler','KeyR','r',82]};
+ const setTool=k=>{const was=tool;tool=null;roiB.classList.remove('on');rulB.classList.remove('on');if(was){act('DefaultCLM')}
+  if(!k||was===k)return;const T=TOOLS[k];if(!act(T[0]))key(T[1],T[2],T[3]);tool=k;(k=='roi'?roiB:rulB).classList.add('on')};
+ const roiB=mk('ROI',0,()=>setTool('roi')),rulB=mk('Regla',0,()=>setTool('rul'));
+ const fire=(ty,t,el)=>{const o={bubbles:true,cancelable:true,view:window,clientX:t.clientX,clientY:t.clientY,screenX:t.screenX,screenY:t.screenY,button:0,buttons:ty=='mouseup'?0:1,detail:1};(el||D.elementFromPoint(t.clientX,t.clientY)||D.body).dispatchEvent(new MouseEvent(ty,o))};
+ addEventListener('touchstart',e=>{if(!tool||e.touches.length!=1)return;const t=e.touches[0],el=D.elementFromPoint(t.clientX,t.clientY);if(!el||el.closest('#smv,#smvser,#smvpill')||!el.closest('.TileView_IV'))return;
+  e.preventDefault();e.stopImmediatePropagation();tgt=el;fire('mousemove',t,el);fire('mousedown',t,el)},{capture:true,passive:false});
+ addEventListener('touchmove',e=>{if(!tgt)return;e.preventDefault();e.stopImmediatePropagation();fire('mousemove',e.touches[0],tgt)},{capture:true,passive:false});
+ const endT=e=>{if(!tgt)return;e.preventDefault();e.stopImmediatePropagation();const t=e.changedTouches[0];fire('mouseup',t,tgt);fire('click',t,tgt);tgt=null};
+ addEventListener('touchend',endT,{capture:true,passive:false});addEventListener('touchcancel',endT,{capture:true,passive:false});
  bar.append(
-  row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series',0,openSeries),mk('ROI',0,()=>{if(!act('AnnEllipse'))key('KeyE','e',69)})),
-  row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
+  row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series',0,openSeries),roiB,rulB),
+  row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
  pill.addEventListener('click',()=>{if(Date.now()-(+pill.dataset.t||0)<700)return;bar.style.display='flex';pill.style.display='none'});
  D.body.append(panel,bar,pill);
  window.__SMV={show:()=>{bar.style.display='flex';pill.style.display='none'}};
