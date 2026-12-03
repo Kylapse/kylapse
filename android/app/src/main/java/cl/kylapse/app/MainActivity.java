@@ -212,8 +212,12 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse resp) {
-                if (req.isForMainFrame() && resp.getStatusCode() >= 500)
-                    fail("Synapse respondió con un error (" + resp.getStatusCode() + ").");
+                if (req.isForMainFrame() && resp.getStatusCode() >= 500) {
+                    serverError = true;
+                    String path = req.getUrl() == null ? "" : String.valueOf(req.getUrl().getPath());
+                    fail("Synapse respondió con un error (" + resp.getStatusCode() + ") en " + path + ".\n\n"
+                        + "Suele pasar cuando la sesión quedó vencida. Al reintentar se cierra la sesión y vuelves a entrar con tu usuario guardado.");
+                }
             }
 
             @Override
@@ -449,8 +453,16 @@ public class MainActivity extends Activity {
         status.setVisibility(View.VISIBLE);
     }
 
+    private boolean serverError = false;
+
     private void retry() {
         failed = false;
+        if (serverError) {
+            serverError = false;
+            CookieManager.getInstance().removeAllCookies(null);
+            CookieManager.getInstance().flush();
+            web.clearCache(false);
+        }
         status.setTextSize(17);
         status.setGravity(Gravity.CENTER);
         status.setText("KYLAPSE\n\nAbriendo Synapse…");
