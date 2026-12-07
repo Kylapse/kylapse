@@ -106,7 +106,7 @@ function viewerTools(){
  addEventListener('touchstart',e=>{if(e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
   e.preventDefault();e.stopImmediatePropagation();sc={y:t.clientY,acc:0}},{capture:true,passive:false});
  addEventListener('touchmove',e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();const y=e.touches[0].clientY;sc.acc+=y-sc.y;sc.y=y;
-  while(sc.acc>=14){key('ArrowDown','ArrowDown',40);sc.acc-=14}while(sc.acc<=-14){key('ArrowUp','ArrowUp',38);sc.acc+=14}},{capture:true,passive:false});
+  while(sc.acc>=6){key('ArrowDown','ArrowDown',40);sc.acc-=6}while(sc.acc<=-6){key('ArrowUp','ArrowUp',38);sc.acc+=6}},{capture:true,passive:false});
  const scEnd=e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();if(!e.touches.length)sc=null};
  addEventListener('touchend',scEnd,{capture:true,passive:false});addEventListener('touchcancel',scEnd,{capture:true,passive:false});
  // ROI / Regla: el dedo dibuja; mantener apretado sin mover borra la medida
