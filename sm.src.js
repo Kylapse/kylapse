@@ -96,7 +96,7 @@ function viewerTools(){
   if(!k||was===k)return;const T=TOOLS[k];if(!act(T[0]))key(T[1],T[2],T[3]);tool=k;medB.classList.add('on');medB.textContent=(k=='roi'?'ROI':'Regla')+' ●'};
  const openMed=()=>pick('med',[['Elige, toca la imagen y arrastra el dedo. Queda encendido hasta que lo apagues.'],[(tool=='roi'?'● ':'')+'ROI',()=>setTool(tool=='roi'?null:'roi'),0,tool=='roi'?'#E9E4A6':0],[(tool=='rul'?'● ':'')+'Regla',()=>setTool(tool=='rul'?null:'rul'),0,tool=='rul'?'#E9E4A6':0],...(tool?[['Apagar',()=>setTool(null)]]:[])]);
  const medB=mk('Medir ▾','p',openMed);
- const fire=(ty,t,el)=>{const o={bubbles:true,cancelable:true,view:window,clientX:t.clientX,clientY:t.clientY,screenX:t.screenX,screenY:t.screenY,button:0,buttons:ty=='mouseup'?0:1,detail:1};(el||D.elementFromPoint(t.clientX,t.clientY)||D.body).dispatchEvent(new MouseEvent(ty,o))};
+ let lp=null;const fire=(ty,t,el)=>{const x=t.clientX,y=t.clientY;if(ty=='mousedown'||!lp)lp={x,y};const o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:t.screenX==null?x:t.screenX,screenY:t.screenY==null?y:t.screenY,button:0,buttons:ty=='mouseup'||ty=='click'?0:1,detail:1,movementX:x-lp.x,movementY:y-lp.y};lp={x,y};(el||D.elementFromPoint(x,y)||D.body).dispatchEvent(new MouseEvent(ty,o))};
  addEventListener('touchstart',e=>{if(!tool||e.touches.length!=1)return;const t=e.touches[0],el=D.elementFromPoint(t.clientX,t.clientY);if(!el||el.closest('#smv,#smvser,#smvpill')||!el.closest('.TileView_IV'))return;
   e.preventDefault();e.stopImmediatePropagation();tgt=el;fire('mousemove',t,el);fire('mousedown',t,el)},{capture:true,passive:false});
  addEventListener('touchmove',e=>{if(!tgt)return;e.preventDefault();e.stopImmediatePropagation();fire('mousemove',e.touches[0],tgt)},{capture:true,passive:false});
@@ -105,12 +105,14 @@ function viewerTools(){
  try{let mv=D.querySelector('meta[name=viewport]');if(!mv){mv=D.createElement('meta');mv.name='viewport';D.head.append(mv)}mv.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'}catch(e){}
  {const st=D.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y}.MainView_IV,.TileView_IV,.TileView_IV *{touch-action:none}';D.head.append(st)}
  let pz=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
- addEventListener('touchstart',e=>{if(e.touches.length!=2)return;const a=e.touches[0],b=e.touches[1],el=D.elementFromPoint((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);
+ addEventListener('touchstart',e=>{if(e.touches.length!=2)return;const a=e.touches[0],b=e.touches[1],mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2,el=D.elementFromPoint(mx,my);
   if(!el||el.closest('#smv,#smvser,#smvpill')||!el.closest('.TileView_IV'))return;e.preventDefault();e.stopImmediatePropagation();
-  if(tgt){fire('mouseup',a,tgt);tgt=null}pz={d:dist(e.touches)}},{capture:true,passive:false});
- addEventListener('touchmove',e=>{if(!pz)return;e.preventDefault();e.stopImmediatePropagation();if(e.touches.length<2)return;const d=dist(e.touches),r=Math.log(d/pz.d);
-  if(r>0.12){act('ZoomIn');pz.d=d}else if(r<-0.12){act('ZoomOut');pz.d=d}},{capture:true,passive:false});
- const pzEnd=e=>{if(!pz)return;e.preventDefault();e.stopImmediatePropagation();if(e.touches.length==0)pz=null};
+  if(tgt){fire('mouseup',a,tgt);tgt=null}
+  if(!act('IntZoomMode'))return;pz={d0:dist(e.touches),x:mx,y:my,el};fire('mousemove',{clientX:mx,clientY:my},el);fire('mousedown',{clientX:mx,clientY:my},el)},{capture:true,passive:false});
+ addEventListener('touchmove',e=>{if(!pz)return;e.preventDefault();e.stopImmediatePropagation();if(e.touches.length<2)return;
+  const vy=pz.y-(dist(e.touches)-pz.d0)*0.8;fire('mousemove',{clientX:pz.x,clientY:vy},pz.el)},{capture:true,passive:false});
+ const pzEnd=e=>{if(!pz)return;e.preventDefault();if(e.touches.length){e.stopImmediatePropagation();return}fire('mouseup',{clientX:pz.x,clientY:lp?lp.y:pz.y},pz.el);pz=null;
+  if(tool){const T=TOOLS[tool];setTimeout(()=>act(T[0]),50)}};
  addEventListener('touchend',pzEnd,{capture:true,passive:false});addEventListener('touchcancel',pzEnd,{capture:true,passive:false});
  bar.append(
   row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series','p',openSeries),medB),
