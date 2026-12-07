@@ -97,25 +97,56 @@ function viewerTools(){
  const openMed=()=>pick('med',[['Elige, toca la imagen y arrastra el dedo. Queda encendido hasta que lo apagues.'],[(tool=='roi'?'● ':'')+'ROI',()=>setTool(tool=='roi'?null:'roi'),0,tool=='roi'?'#E9E4A6':0],[(tool=='rul'?'● ':'')+'Regla',()=>setTool(tool=='rul'?null:'rul'),0,tool=='rul'?'#E9E4A6':0],...(tool?[['Apagar',()=>setTool(null)]]:[])]);
  const medB=mk('Medir ▾','p',openMed);
  let lp=null;const fire=(ty,t,el)=>{const x=t.clientX,y=t.clientY;if(ty=='mousedown'||!lp)lp={x,y};const o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:t.screenX==null?x:t.screenX,screenY:t.screenY==null?y:t.screenY,button:0,buttons:ty=='mouseup'||ty=='click'?0:1,detail:1,movementX:x-lp.x,movementY:y-lp.y};lp={x,y};(el||D.elementFromPoint(x,y)||D.body).dispatchEvent(new MouseEvent(ty,o))};
- addEventListener('touchstart',e=>{if(!tool||e.touches.length!=1)return;const t=e.touches[0],el=D.elementFromPoint(t.clientX,t.clientY);if(!el||el.closest('#smv,#smvser,#smvpill')||!el.closest('.TileView_IV'))return;
-  e.preventDefault();e.stopImmediatePropagation();tgt=el;fire('mousemove',t,el);fire('mousedown',t,el)},{capture:true,passive:false});
- addEventListener('touchmove',e=>{if(!tgt)return;e.preventDefault();e.stopImmediatePropagation();fire('mousemove',e.touches[0],tgt)},{capture:true,passive:false});
- const endT=e=>{if(!tgt)return;e.preventDefault();e.stopImmediatePropagation();const t=e.changedTouches[0];fire('mouseup',t,tgt);fire('click',t,tgt);tgt=null};
+ const onTile=(x,y)=>{const el=D.elementFromPoint(x,y);return el&&!el.closest('#smv,#smvser,#smvpill')&&el.closest('.TileView_IV')?el:null};
+ const delAt=(x,y,el)=>{try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}const was=tool;if(was)key('Escape','Escape',27);
+  setTimeout(()=>{const p={clientX:x,clientY:y};fire('mousemove',p,el);fire('mousedown',p,el);fire('mouseup',p,el);fire('click',p,el);
+   setTimeout(()=>{if(!act('AnnDelete'))key('Delete','Delete',46);if(was)setTimeout(()=>act(TOOLS[was][0]),80)},80)},60)};
+ // borde derecho: deslizar arriba/abajo cambia de corte
+ let sc=null;
+ addEventListener('touchstart',e=>{if(e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
+  e.preventDefault();e.stopImmediatePropagation();sc={y:t.clientY,acc:0}},{capture:true,passive:false});
+ addEventListener('touchmove',e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();const y=e.touches[0].clientY;sc.acc+=y-sc.y;sc.y=y;
+  while(sc.acc>=14){key('ArrowDown','ArrowDown',40);sc.acc-=14}while(sc.acc<=-14){key('ArrowUp','ArrowUp',38);sc.acc+=14}},{capture:true,passive:false});
+ const scEnd=e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();if(!e.touches.length)sc=null};
+ addEventListener('touchend',scEnd,{capture:true,passive:false});addEventListener('touchcancel',scEnd,{capture:true,passive:false});
+ // ROI / Regla: el dedo dibuja; mantener apretado sin mover borra la medida
+ let pend=null,lpT=0;
+ addEventListener('touchstart',e=>{if(!tool||e.touches.length!=1)return;const t=e.touches[0],el=onTile(t.clientX,t.clientY);if(!el)return;
+  e.preventDefault();e.stopImmediatePropagation();pend={x:t.clientX,y:t.clientY,el};clearTimeout(lpT);lpT=setTimeout(()=>{if(pend&&!tgt){const p=pend;pend=null;delAt(p.x,p.y,p.el)}},600)},{capture:true,passive:false});
+ addEventListener('touchmove',e=>{if(!pend&&!tgt)return;e.preventDefault();e.stopImmediatePropagation();const t=e.touches[0];
+  if(pend&&!tgt){if(Math.hypot(t.clientX-pend.x,t.clientY-pend.y)<7)return;clearTimeout(lpT);tgt=pend.el;const p0={clientX:pend.x,clientY:pend.y};pend=null;fire('mousemove',p0,tgt);fire('mousedown',p0,tgt)}
+  fire('mousemove',t,tgt)},{capture:true,passive:false});
+ const endT=e=>{if(!pend&&!tgt)return;e.preventDefault();e.stopImmediatePropagation();clearTimeout(lpT);pend=null;if(!tgt)return;const t=e.changedTouches[0];fire('mouseup',t,tgt);fire('click',t,tgt);tgt=null};
  addEventListener('touchend',endT,{capture:true,passive:false});addEventListener('touchcancel',endT,{capture:true,passive:false});
+ // sin herramienta: mantener apretado sobre una medida la borra (no interfiere con los gestos de Synapse)
+ let lp2=null;
+ addEventListener('touchstart',e=>{clearTimeout(lp2&&lp2.t);lp2=null;if(tool||e.touches.length!=1)return;const t=e.touches[0],el=onTile(t.clientX,t.clientY);if(!el)return;
+  lp2={x:t.clientX,y:t.clientY,el,t:setTimeout(()=>{if(lp2){const p=lp2;lp2=null;delAt(p.x,p.y,p.el)}},700)}},{capture:true,passive:true});
+ addEventListener('touchmove',e=>{if(!lp2)return;const t=e.touches[0];if(e.touches.length!=1||Math.hypot(t.clientX-lp2.x,t.clientY-lp2.y)>10){clearTimeout(lp2.t);lp2=null}},{capture:true,passive:true});
+ addEventListener('touchend',()=>{if(lp2){clearTimeout(lp2.t);lp2=null}},{capture:true,passive:true});
  try{let mv=D.querySelector('meta[name=viewport]');if(!mv){mv=D.createElement('meta');mv.name='viewport';D.head.append(mv)}mv.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'}catch(e){}
  {const st=D.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y}.MainView_IV,.TileView_IV,.TileView_IV *{touch-action:none}';D.head.append(st)}
- let pz=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
- addEventListener('touchstart',e=>{if(e.touches.length!=2)return;const a=e.touches[0],b=e.touches[1],mx=(a.clientX+b.clientX)/2,my=(a.clientY+b.clientY)/2,el=D.elementFromPoint(mx,my);
-  if(!el||el.closest('#smv,#smvser,#smvpill')||!el.closest('.TileView_IV'))return;e.preventDefault();e.stopImmediatePropagation();
-  if(tgt){fire('mouseup',a,tgt);tgt=null}
-  if(!act('IntZoomMode'))return;pz={d0:dist(e.touches),x:mx,y:my,el};fire('mousemove',{clientX:mx,clientY:my},el);fire('mousedown',{clientX:mx,clientY:my},el)},{capture:true,passive:false});
- addEventListener('touchmove',e=>{if(!pz)return;e.preventDefault();e.stopImmediatePropagation();if(e.touches.length<2)return;
-  const vy=pz.y-(dist(e.touches)-pz.d0)*0.8;fire('mousemove',{clientX:pz.x,clientY:vy},pz.el)},{capture:true,passive:false});
- const pzEnd=e=>{if(!pz)return;e.preventDefault();if(e.touches.length){e.stopImmediatePropagation();return}fire('mouseup',{clientX:pz.x,clientY:lp?lp.y:pz.y},pz.el);pz=null;
-  if(tool){const T=TOOLS[tool];setTimeout(()=>act(T[0]),50)}};
+ // dos dedos: pellizco = zoom (MAYÚS+Z), arrastre paralelo = encuadre (MAYÚS+X)
+ let pz=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY),mid=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
+ addEventListener('touchstart',e=>{if(e.touches.length!=2)return;const m=mid(e.touches),el=onTile(m.x,m.y);if(!el)return;e.preventDefault();e.stopImmediatePropagation();
+  if(lp2){clearTimeout(lp2.t);lp2=null}clearTimeout(lpT);pend=null;sc=null;if(tgt){fire('mouseup',e.touches[0],tgt);tgt=null}
+  pz={d0:dist(e.touches),m0:m,el,mode:null}},{capture:true,passive:false});
+ addEventListener('touchmove',e=>{if(!pz)return;e.preventDefault();e.stopImmediatePropagation();if(e.touches.length<2)return;const d=dist(e.touches),m=mid(e.touches);
+  if(!pz.mode){const dd=Math.abs(d-pz.d0),dm=Math.hypot(m.x-pz.m0.x,m.y-pz.m0.y);if(Math.max(dd,dm)<14)return;
+   pz.mode=dm>dd?'pan':'zoom';if(!act(pz.mode=='pan'?'IntPanMode':'IntZoomMode')){pz.mode='x';return}const p0={clientX:pz.m0.x,clientY:pz.m0.y};fire('mousemove',p0,pz.el);fire('mousedown',p0,pz.el);pz.d0=d}
+  if(pz.mode=='zoom')fire('mousemove',{clientX:pz.m0.x,clientY:pz.m0.y-(d-pz.d0)*0.8},pz.el);else if(pz.mode=='pan')fire('mousemove',{clientX:m.x,clientY:m.y},pz.el)},{capture:true,passive:false});
+ const pzEnd=e=>{if(!pz)return;e.preventDefault();if(e.touches.length){e.stopImmediatePropagation();return}
+  if(pz.mode=='zoom'||pz.mode=='pan'){fire('mouseup',{clientX:lp?lp.x:pz.m0.x,clientY:lp?lp.y:pz.m0.y},pz.el);if(tool){const T=TOOLS[tool];setTimeout(()=>act(T[0]),50)}}pz=null};
  addEventListener('touchend',pzEnd,{capture:true,passive:false});addEventListener('touchcancel',pzEnd,{capture:true,passive:false});
+ // al abrir: una sola imagen y, si hay, la serie venosa axial
+ (async()=>{for(let i=0;i<60;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)&&D.querySelector('.SP_ThumbnailCell_L [draggable=true]'))break;await new Promise(r=>setTimeout(r,500))}
+  if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;await new Promise(r=>setTimeout(r,800));try{await layout('1x1')}catch(e){}
+  const cells=[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.offsetParent&&c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText'));if(!cells.length)return;
+  const g0=cells[0].closest('.SP_StudyRow_L,.SP_StudyContainer_L');const mine=cells.filter(c=>!g0||c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')===g0);
+  const desc=c=>c.querySelector('.SP_DescriptionText').textContent;const ven=mine.find(c=>/venos|portal|\bvp\b/i.test(desc(c))&&!/cor|sag|mip|mpr|3d|vr\b|minip/i.test(desc(c)));
+  if(ven){await new Promise(r=>setTimeout(r,600));dropSeries(ven)}})();
  bar.append(
-  row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series','p',openSeries),medB),
+  row(mk('Exámenes','p',openExams),mk('Ventana ▾','p',openWin),mk('Series','p',openSeries),medB),
   row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
  pill.addEventListener('click',()=>{if(Date.now()-(+pill.dataset.t||0)<700)return;bar.style.display='flex';pill.style.display='none'});
  D.body.append(panel,bar,pill);
