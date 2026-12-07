@@ -143,8 +143,13 @@ function viewerTools(){
   if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;await new Promise(r=>setTimeout(r,800));try{await layout('1x1')}catch(e){}
   const cells=[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.offsetParent&&c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText'));if(!cells.length)return;
   const g0=cells[0].closest('.SP_StudyRow_L,.SP_StudyContainer_L');const mine=cells.filter(c=>!g0||c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')===g0);
-  const desc=c=>c.querySelector('.SP_DescriptionText').textContent;const ven=mine.find(c=>/venos|portal|\bvp\b/i.test(desc(c))&&!/cor|sag|mip|mpr|3d|vr\b|minip/i.test(desc(c)));
-  if(ven){await new Promise(r=>setTimeout(r,600));dropSeries(ven)}})();
+  let mod='';try{mod=JSON.parse(JSON.parse(localStorage.getItem('kyl_ctx')).kv.currentStudyData).modality||''}catch(e){}if(!/CT/i.test(mod))return;
+  const desc=c=>c.querySelector('.SP_DescriptionText').textContent;
+  const score=d=>{if(/topo|locali|scout|\bcor\b|cor |sag|mip|mpr|3d|\bvr\b|minip|dose|todas|marcador/i.test(d))return -99;let s=0;
+   if(/venos|portal|\bvp\b/i.test(d))s+=10;if(/_cc\b|_cc |\bcc\b|c\/c|con contraste|contrast/i.test(d))s+=6;if(/arterial|tard|delay|excret|sin contraste|_sc\b|_sc |\bsc\b/i.test(d))s-=8;
+   if(/br4|b3\d|soft|standard|blanda/i.test(d))s+=2;if(/br6|bl6|b6\d|bone|lung|pulm|hueso|oseo/i.test(d))s-=2;if(/\b3[,.]0|\b3 ?mm/i.test(d))s+=1;return s};
+  const best=mine.map(c=>[score(desc(c)),c]).filter(x=>x[0]>-99).sort((x,y)=>y[0]-x[0])[0];
+  if(best){await new Promise(r=>setTimeout(r,600));dropSeries(best[1])}})();
  bar.append(
   row(mk('Exámenes','p',openExams),mk('Ventana ▾','p',openWin),mk('Series','p',openSeries),medB),
   row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
