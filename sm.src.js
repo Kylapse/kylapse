@@ -87,7 +87,7 @@ function viewerTools(){
  const bar=D.createElement('div');bar.id='smv';
  const pill=D.createElement('button');pill.id='smvpill';pill.textContent='Herramientas';
  const mk=(txt,cls,down,hold)=>{const b=D.createElement('button');b.textContent=txt;if(cls)b.className=cls;let t1,t2;const stop=()=>{clearTimeout(t1);clearInterval(t2)};
-  b.addEventListener('pointerdown',e=>{e.preventDefault();down();if(hold){t1=setTimeout(()=>{t2=setInterval(down,95)},350)}});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();down();if(hold){t1=setTimeout(()=>{t2=setInterval(down,55)},300)}});
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,stop));b.addEventListener('click',e=>e.preventDefault());return b};
  const row=(...b)=>{const r=D.createElement('div');r.className='r';r.append(...b);return r};
  const lay=mk('',0,openLayout);lay.innerHTML=svg('<rect x="1" y="1" width="9" height="14" rx="1.5"/><rect x="12" y="1" width="9" height="14" rx="1.5"/>').replace('margin-right:.5em','margin-right:.15em')+'▾';lay.setAttribute('aria-label','Distribución');
