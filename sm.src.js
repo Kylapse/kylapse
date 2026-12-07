@@ -41,7 +41,7 @@ function viewerTools(){
   const I1=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/>'),I2=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M1 8h20"/>'),I3=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M11 1v14"/>');
   const plane=a=>{if(!act(a))pick('eje',[['Esta versión de Synapse no permite cambiar el eje desde Kylapse']])};
   const I4=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M1 5.7h20M1 10.3h20"/>'),I5=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M7.7 1v14M14.3 1v14"/>');
-  const openLayout=()=>pick('lay',[['1 imagen',()=>layout('1x1'),I1],['2 imágenes, una sobre otra',()=>layout('2x1'),I2],['2 imágenes, lado a lado',()=>layout('1x2'),I3],['3 imágenes, lado a lado',()=>layout('1x3'),I5]]);
+  const openLayout=()=>pick('lay',[['1 imagen',()=>layout('1x1').then(()=>setTimeout(()=>act('Tile1up'),400)),I1],['2 imágenes, una sobre otra',()=>layout('2x1'),I2],['2 imágenes, lado a lado',()=>layout('1x2'),I3],['3 imágenes, lado a lado',()=>layout('1x3'),I5]]);
   const KEYS=[['Bone','Numpad0','0',96],['Abdomen','Numpad1','1',97],['Lung','Numpad2','2',98]];
   const openWin=()=>{const m=D.querySelector('ul.dropdown-context.ImageArea');let api=false;try{api=!!fujifilm.synapse.viewer.ViewerHost.instance}catch(e){}
    const items=[];if(m&&api){const seen=new Set();m.querySelectorAll('li[class^=TP_]').forEach(li=>{const a=li.getAttribute('action'),p=li.getAttribute('parameters');if(a!='ImgPresetSpecific'||!p)return;
@@ -140,7 +140,7 @@ function viewerTools(){
  addEventListener('touchend',pzEnd,{capture:true,passive:false});addEventListener('touchcancel',pzEnd,{capture:true,passive:false});
  // al abrir: una sola imagen y, si hay, la serie venosa axial
  (async()=>{for(let i=0;i<60;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)&&D.querySelector('.SP_ThumbnailCell_L [draggable=true]'))break;await new Promise(r=>setTimeout(r,500))}
-  if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;await new Promise(r=>setTimeout(r,800));try{await layout('1x1')}catch(e){}
+  if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;await new Promise(r=>setTimeout(r,800));try{await layout('1x1')}catch(e){}await new Promise(r=>setTimeout(r,500));act('Tile1up');
   const cells=[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.offsetParent&&c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText'));if(!cells.length)return;
   const g0=cells[0].closest('.SP_StudyRow_L,.SP_StudyContainer_L');const mine=cells.filter(c=>!g0||c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')===g0);
   let mod='';try{mod=JSON.parse(JSON.parse(localStorage.getItem('kyl_ctx')).kv.currentStudyData).modality||''}catch(e){}if(!/CT/i.test(mod))return;
@@ -149,7 +149,7 @@ function viewerTools(){
    if(/venos|portal|\bvp\b/i.test(d))s+=10;if(/_cc\b|_cc |\bcc\b|c\/c|con contraste|contrast/i.test(d))s+=6;if(/arterial|tard|delay|excret|sin contraste|_sc\b|_sc |\bsc\b/i.test(d))s-=8;
    if(/br4|b3\d|soft|standard|blanda/i.test(d))s+=2;if(/br6|bl6|b6\d|bone|lung|pulm|hueso|oseo/i.test(d))s-=2;if(/\b3[,.]0|\b3 ?mm/i.test(d))s+=1;return s};
   const best=mine.map(c=>[score(desc(c)),c]).filter(x=>x[0]>-99).sort((x,y)=>y[0]-x[0])[0];
-  if(best){await new Promise(r=>setTimeout(r,600));dropSeries(best[1])}})();
+  if(best){await new Promise(r=>setTimeout(r,600));dropSeries(best[1]);await new Promise(r=>setTimeout(r,1500));act('Tile1up')}})();
  bar.append(
   row(mk('Exámenes','p',openExams),mk('Ventana ▾','p',openWin),mk('Series','p',openSeries),medB),
   row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
