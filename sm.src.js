@@ -65,8 +65,14 @@ function viewerTools(){
    cells.forEach(c=>{const d=c.querySelector('.SP_DescriptionText').textContent.trim();if(/^Marcadores$/i.test(d))return;const b=D.createElement('button');b.textContent=d;b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();hideP();dropSeries(c)});panel.append(b)})});
   if(!panel.children.length){const h=D.createElement('div');h.className='h';h.textContent='No encontré series';panel.append(h)}
   showP()};
- const closeZoomDlg=()=>{for(const b of D.querySelectorAll('button,input[type=button],span,div')){if(b.children.length||!b.offsetParent||(b.textContent||b.value||'').trim()!='Cerrar')continue;let p=b.parentElement;for(let i=0;i<6&&p&&!/zoom/i.test(p.textContent);i++)p=p.parentElement;if(p&&/zoom/i.test(p.textContent))b.click()}};
- let n=0;const iv=setInterval(()=>{closeZoomDlg();if(++n>40)clearInterval(iv)},800);
+ const SAFE=/^(cerrar|aceptar|ok|close|entendido)$/i,RISKY=/^(cancelar|no|s[ií]|si|guardar|eliminar|borrar|descartar|reintentar|salir|cerrar sesi[oó]n|yes)$/i;
+ const dlgRoot=b=>{let p=b.parentElement;for(let i=0;i<10&&p&&p!==D.body;i++,p=p.parentElement){const c=String(p.className||'')+' '+(p.getAttribute('role')||'');if(/modal|dialog|popup|messagebox|msgbox|alert|notif|toast|bootbox/i.test(c))return p}return null};
+ const closeDlgs=()=>{for(const b of D.querySelectorAll('button,input[type=button],a.btn,.btn')){if(!b.offsetParent||b.closest('#smv,#smvser,#smvpill,#sm'))continue;const t=(b.textContent||b.value||'').trim();if(!SAFE.test(t))continue;
+   let r=dlgRoot(b);if(!r){let p=b.parentElement;for(let i=0;i<6&&p&&!/zoom/i.test(p.textContent);i++)p=p.parentElement;if(p&&/zoom/i.test(p.textContent))r=p}if(!r)continue;
+   if([...r.querySelectorAll('button,input[type=button],a.btn,.btn')].some(x=>x!==b&&x.offsetParent&&RISKY.test((x.textContent||x.value||'').trim())))continue;
+   const cb=[...r.querySelectorAll('input[type=checkbox]')].find(x=>!x.checked&&/no (volver a )?mostrar|don.t show/i.test((x.parentElement&&x.parentElement.textContent)||''));if(cb)cb.click();
+   b.click()}};
+ setInterval(closeDlgs,600);
  const px=v=>Math.round(v*S)+'px';
  const st=D.createElement('style');st.textContent=`#smv{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(13,26,25,.95);border-top:2px solid #76D7B5;padding:${px(6)};display:flex;flex-direction:column;gap:${px(6)};font-family:Roboto,Arial,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #smv .r{display:flex;gap:${px(6)}}
@@ -96,6 +102,16 @@ function viewerTools(){
  addEventListener('touchmove',e=>{if(!tgt)return;e.preventDefault();e.stopImmediatePropagation();fire('mousemove',e.touches[0],tgt)},{capture:true,passive:false});
  const endT=e=>{if(!tgt)return;e.preventDefault();e.stopImmediatePropagation();const t=e.changedTouches[0];fire('mouseup',t,tgt);fire('click',t,tgt);tgt=null};
  addEventListener('touchend',endT,{capture:true,passive:false});addEventListener('touchcancel',endT,{capture:true,passive:false});
+ try{let mv=D.querySelector('meta[name=viewport]');if(!mv){mv=D.createElement('meta');mv.name='viewport';D.head.append(mv)}mv.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'}catch(e){}
+ {const st=D.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y}.MainView_IV,.TileView_IV,.TileView_IV *{touch-action:none}';D.head.append(st)}
+ let pz=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+ addEventListener('touchstart',e=>{if(e.touches.length!=2)return;const a=e.touches[0],b=e.touches[1],el=D.elementFromPoint((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);
+  if(!el||el.closest('#smv,#smvser,#smvpill')||!el.closest('.TileView_IV'))return;e.preventDefault();e.stopImmediatePropagation();
+  if(tgt){fire('mouseup',a,tgt);tgt=null}pz={d:dist(e.touches)}},{capture:true,passive:false});
+ addEventListener('touchmove',e=>{if(!pz)return;e.preventDefault();e.stopImmediatePropagation();if(e.touches.length<2)return;const d=dist(e.touches),r=Math.log(d/pz.d);
+  if(r>0.12){act('ZoomIn');pz.d=d}else if(r<-0.12){act('ZoomOut');pz.d=d}},{capture:true,passive:false});
+ const pzEnd=e=>{if(!pz)return;e.preventDefault();e.stopImmediatePropagation();if(e.touches.length==0)pz=null};
+ addEventListener('touchend',pzEnd,{capture:true,passive:false});addEventListener('touchcancel',pzEnd,{capture:true,passive:false});
  bar.append(
   row(mk('Ventana ▾','p',openWin),mk('Exámenes','p',openExams),mk('Series','p',openSeries),medB),
   row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
