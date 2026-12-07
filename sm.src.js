@@ -100,7 +100,7 @@ function viewerTools(){
  const onTile=(x,y)=>{const el=D.elementFromPoint(x,y);return el&&!el.closest('#smv,#smvser,#smvpill')&&el.closest('.TileView_IV')?el:null};
  const delAt=(x,y,el)=>{try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}const was=tool;if(was)key('Escape','Escape',27);
   setTimeout(()=>{const p={clientX:x,clientY:y};fire('mousemove',p,el);fire('mousedown',p,el);fire('mouseup',p,el);fire('click',p,el);
-   setTimeout(()=>{if(!act('AnnDelete'))key('Delete','Delete',46);if(was)setTimeout(()=>act(TOOLS[was][0]),80)},80)},60)};
+   setTimeout(()=>{key('Delete','Delete',46);if(was)setTimeout(()=>act(TOOLS[was][0]),80)},80)},60)};
  // borde derecho: deslizar arriba/abajo cambia de corte
  let sc=null;
  addEventListener('touchstart',e=>{if(e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
