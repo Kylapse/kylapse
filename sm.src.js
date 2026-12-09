@@ -91,7 +91,7 @@ function viewerTools(){
  const bar=D.createElement('div');bar.id='smv';
  const pill=D.createElement('button');pill.id='smvpill';pill.textContent='Herramientas';
  const mk=(txt,cls,down,hold)=>{const b=D.createElement('button');b.textContent=txt;if(cls)b.className=cls;let t1,t2;const stop=()=>{clearTimeout(t1);clearInterval(t2)};
-  b.addEventListener('pointerdown',e=>{e.preventDefault();down();if(hold){t1=setTimeout(()=>{t2=setInterval(down,22)},300)}});
+  b.addEventListener('pointerdown',e=>{e.preventDefault();down();if(hold){t1=setTimeout(()=>{t2=setInterval(()=>{down();down()},22)},300)}});
   ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,stop));b.addEventListener('click',e=>e.preventDefault());return b};
  const row=(...b)=>{const r=D.createElement('div');r.className='r';r.append(...b);return r};
  const lay=mk('',0,openLayout);lay.innerHTML=svg('<rect x="1" y="1" width="9" height="14" rx="1.5"/><rect x="12" y="1" width="9" height="14" rx="1.5"/>').replace('margin-right:.5em','margin-right:.15em')+'▾';lay.setAttribute('aria-label','Distribución');
@@ -110,7 +110,7 @@ function viewerTools(){
  addEventListener('touchstart',e=>{if(e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
   e.preventDefault();e.stopImmediatePropagation();sc={y:t.clientY,acc:0}},{capture:true,passive:false});
  addEventListener('touchmove',e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();const y=e.touches[0].clientY;sc.acc+=y-sc.y;sc.y=y;
-  while(sc.acc>=2.4){key('ArrowDown','ArrowDown',40);sc.acc-=2.4}while(sc.acc<=-2.4){key('ArrowUp','ArrowUp',38);sc.acc+=2.4}},{capture:true,passive:false});
+  while(sc.acc>=1.2){key('ArrowDown','ArrowDown',40);sc.acc-=1.2}while(sc.acc<=-1.2){key('ArrowUp','ArrowUp',38);sc.acc+=1.2}},{capture:true,passive:false});
  const scEnd=e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();if(!e.touches.length)sc=null};
  addEventListener('touchend',scEnd,{capture:true,passive:false});addEventListener('touchcancel',scEnd,{capture:true,passive:false});
  // ROI / Regla: el dedo dibuja; mantener apretado sin mover borra la medida
