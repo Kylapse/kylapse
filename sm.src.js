@@ -107,10 +107,14 @@ function viewerTools(){
    setTimeout(()=>{key('Delete','Delete',46);if(was)setTimeout(()=>act(TOOLS[was][0]),80)},80)},60)};
  // borde derecho: deslizar arriba/abajo cambia de corte
  let sc=null;
+ const curFrame=()=>{try{const f=fujifilm.synapse.viewer.MainViewModel.getInstance().getTileInFocus().getParentFrame();const n=f.getFrameModel().getImageDataArray().length;return n>1?{f,n}:null}catch(e){return null}};
+ const jump=()=>{sc.raf=0;if(!sc.fr)return;const per=Math.max(0.4,Math.min(2,innerHeight*0.7/sc.fr.n));const tgt=Math.max(0,Math.min(sc.fr.n-1,sc.i0+Math.round((sc.y-sc.y0)/per)));
+  if(tgt!==sc.last){sc.last=tgt;try{sc.fr.f.setStartImageIndex(tgt,true)}catch(e){sc.fr=null}}};
  addEventListener('touchstart',e=>{if(e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
-  e.preventDefault();e.stopImmediatePropagation();sc={y:t.clientY,acc:0}},{capture:true,passive:false});
- addEventListener('touchmove',e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();const y=e.touches[0].clientY;sc.acc+=y-sc.y;sc.y=y;
-  while(sc.acc>=1.2){key('ArrowDown','ArrowDown',40);sc.acc-=1.2}while(sc.acc<=-1.2){key('ArrowUp','ArrowUp',38);sc.acc+=1.2}},{capture:true,passive:false});
+  e.preventDefault();e.stopImmediatePropagation();const fr=curFrame();let i0=0;try{i0=fr?fr.f.getStartImageIndex():0}catch(x){}sc={y0:t.clientY,y:t.clientY,acc:0,fr,i0,last:i0,raf:0}},{capture:true,passive:false});
+ addEventListener('touchmove',e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();const y=e.touches[0].clientY;
+  if(sc.fr){sc.y=y;if(!sc.raf)sc.raf=requestAnimationFrame(jump);return}
+  sc.acc+=y-sc.y;sc.y=y;while(sc.acc>=1.2){key('ArrowDown','ArrowDown',40);sc.acc-=1.2}while(sc.acc<=-1.2){key('ArrowUp','ArrowUp',38);sc.acc+=1.2}},{capture:true,passive:false});
  const scEnd=e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();if(!e.touches.length)sc=null};
  addEventListener('touchend',scEnd,{capture:true,passive:false});addEventListener('touchcancel',scEnd,{capture:true,passive:false});
  // ROI / Regla: el dedo dibuja; mantener apretado sin mover borra la medida
