@@ -261,7 +261,7 @@ async function search(raw){
  return [...seen.values()].sort((a,b)=>String(b.displayTimestamp).localeCompare(a.displayTimestamp));
 }
 // N.º de acceso: mismo Query/Retrieve de la lista de trabajo, filtro risStudyEUID «equals» (la columna que el visor recibe como
-// accessionNumber; el cliente de Preinforme consulta igual). Se confirma en el teléfono que cada fila traiga ese mismo acceso.
+// accessionNumber). Se confirma en el teléfono que cada fila traiga ese mismo acceso.
 const ACC_RE=/^[A-Za-z0-9]{1,32}$/;
 const accOk=v=>{v=String(v==null?'':v).trim();return ACC_RE.test(v)?v:null};
 async function searchAcc(a){

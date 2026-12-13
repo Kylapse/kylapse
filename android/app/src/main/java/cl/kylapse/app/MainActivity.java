@@ -252,7 +252,6 @@ public class MainActivity extends Activity {
         });
 
         prefs = getSharedPreferences("kylapse", MODE_PRIVATE);
-        // La app Preinforme (android-preinforme/, VisorActivity) compila esta clase y fija "host" antes de abrirla.
         host = prefs.getString("host", "");
         smCode = readSavedScript();
         new Thread(this::refreshScript, "kylapse-sm").start();
