@@ -13,7 +13,7 @@ las imágenes de un estudio del PACS del HSJD **dentro de la app**, con el visor
 ## Instalar en el teléfono
 
 1. En el teléfono abre
-   https://github.com/Kylapse/kylapse/releases/download/preinforme-latest/preinforme.apk
+   https://kylapse.github.io/kylapse/descargas/preinforme.apk
    y descarga el archivo.
 2. Ábrelo. Android pedirá permitir «instalar apps de origen desconocido» para Chrome (o para la app con la que lo
    abriste): actívalo, vuelve atrás y toca **Instalar**.
@@ -39,6 +39,15 @@ las imágenes de un estudio del PACS del HSJD **dentro de la app**, con el visor
 
 La dirección de inicio está en `android-preinforme/gradle.properties` (`preinformeUrlInicio`, hoy
 `https://preinfor.me/?app=android`; el `?app=android` le permite a la web saber que la abrió la app).
+
+## Cómo se publica hoy: firma fuera de GitHub
+
+Mientras el repo no tenga los secretos de la llave, el workflow publica el APK **sin firmar** en la release
+`preinforme-sin-firmar`. Se firma en el PC del dueño con `android-preinforme/firmar/firmar.sh` (Java 17 portátil
+y la biblioteca oficial `apksig`, guardados junto a la llave en `PREINFORME_FIRMA/herramientas/`): baja ese APK,
+lo firma con `preinforme.jks` (v1, v2 y v3), lo verifica y lo deja en `descargas/preinforme.apk`, que GitHub
+Pages publica en el enlace fijo de arriba. La llave y su clave nunca salen del PC. Para un APK nuevo: subir
+`version` en `preinforme-app.json`, esperar el workflow, correr `firmar.sh` y subir `descargas/preinforme.apk`.
 
 ## Compilar (sin instalar nada en el PC)
 

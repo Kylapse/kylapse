@@ -1,8 +1,10 @@
 name: App Android Preinforme
 
-# Arma el APK de la app Preinforme (android-preinforme/) firmado SIEMPRE con la misma llave, que sale de los
-# secretos del repo. Cada compilación queda como artefacto; las de main (y las etiquetas preinforme-v*) se
-# publican además en la release "preinforme-latest", que es el enlace fijo de descarga.
+# Arma el APK de la app Preinforme (android-preinforme/). Dos caminos, siempre con la MISMA llave:
+#  · con los secretos del repo (ANDROID_KEYSTORE_*): lo firma aquí y lo publica en la release "preinforme-latest";
+#  · sin ellos (hoy): publica el APK SIN FIRMAR en la release "preinforme-sin-firmar"; se firma fuera de GitHub
+#    con la llave del dueño (android-preinforme/firmar/) y el firmado se publica en descargas/preinforme.apk
+#    (GitHub Pages). Nunca sale un APK firmado con otra llave.
 on:
   push:
     branches: ['**']
@@ -45,10 +47,12 @@ jobs:
         run: |
           for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [ -z "${!v}" ]; then
-              echo "::error::Falta el secreto $v. Instrucciones en android-preinforme/README.md (sin él no se firma: un APK con otra firma obliga a desinstalar)."
-              exit 1
+              echo "::notice::Sin el secreto $v: se publica el APK sin firmar (release preinforme-sin-firmar) para firmarlo fuera de GitHub."
+              echo "FIRMAR=0" >> "$GITHUB_ENV"
+              exit 0
             fi
           done
+          echo "FIRMAR=1" >> "$GITHUB_ENV"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/preinforme.jks"
           echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/preinforme.jks" >> "$GITHUB_ENV"
 
@@ -60,7 +64,36 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
+      - name: APK sin firmar (para firmarlo fuera de GitHub)
+        if: env.FIRMAR != '1'
+        run: |
+          APK=android-preinforme/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -f "$APK" || { echo "::error::No se generó el APK sin firmar"; exit 1; }
+          cp "$APK" preinforme-sin-firmar.apk
+          sha256sum preinforme-sin-firmar.apk
+
+      - uses: actions/upload-artifact@v4
+        if: env.FIRMAR != '1'
+        with:
+          name: preinforme-sin-firmar
+          path: preinforme-sin-firmar.apk
+
+      - name: Publicar el APK sin firmar
+        if: env.FIRMAR != '1' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTAS="APK SIN FIRMAR de ${GITHUB_SHA::7} (compilación ${{ github.run_number }}). No se instala así: se firma con la llave del dueño y se publica en descargas/preinforme.apk."
+          if gh release view preinforme-sin-firmar >/dev/null 2>&1; then
+            gh release upload preinforme-sin-firmar preinforme-sin-firmar.apk --clobber
+            gh release edit preinforme-sin-firmar --notes "$NOTAS" --target "$GITHUB_SHA"
+          else
+            gh release create preinforme-sin-firmar preinforme-sin-firmar.apk --target "$GITHUB_SHA" \
+              --title "Preinforme para Android (sin firmar)" --notes "$NOTAS" --prerelease --latest=false
+          fi
+
       - name: Revisar la firma
+        if: env.FIRMAR == '1'
         run: |
           APK=android-preinforme/app/build/outputs/apk/release/app-release.apk
           test -f "$APK" || { echo "::error::No se generó el APK firmado"; exit 1; }
@@ -73,12 +106,13 @@ jobs:
           rm -f "$RUNNER_TEMP/preinforme.jks"
 
       - uses: actions/upload-artifact@v4
+        if: env.FIRMAR == '1'
         with:
           name: preinforme-apk
           path: preinforme.apk
 
       - name: Publicar en la release preinforme-latest
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/preinforme-v')
+        if: env.FIRMAR == '1' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/preinforme-v'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

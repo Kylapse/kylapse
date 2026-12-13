@@ -1,1 +1,4 @@
-{ "version": 1, "apk": "https://github.com/Kylapse/kylapse/releases/download/preinforme-latest/preinforme.apk" }
+{
+  "version": 1,
+  "apk": "https://kylapse.github.io/kylapse/descargas/preinforme.apk"
+}
