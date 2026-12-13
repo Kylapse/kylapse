@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.13.5';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.13.6';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -162,22 +162,22 @@ function viewerTools(){
   return null};
  const pistas=d=>{if(!d)return '-';return candidatos(d).filter(([n])=>SUG.test(n)).slice(0,6).map(([n,get])=>{const x=get(d);return n+'='+(typeof x=='string'?x.replace(/\d+/g,'#').slice(0,40):typeof x)}).join(' ')||'ninguna'};
  function aprender(arr){
-  const us=performance.getEntriesByType('resource').filter(r=>r.initiatorType=='img'&&WADO.test(r.name)).slice(-60).map(r=>aUrl(r.name)).filter(Boolean);
-  if(us.length<2)return {why:'esperando pedidos del visor'};
-  const tpl=us[us.length-1],keys=[...new URLSearchParams(tpl.search).keys()];
-  const vals={};keys.forEach(k=>vals[k]=[...new Set(us.map(u=>u.searchParams.get(k)))]);
-  const cambian=keys.filter(k=>vals[k].length>1);
-  // el valor de cada parámetro que cambia → en qué cortes aparece (como valor de una propiedad del corte)
+  const us=performance.getEntriesByType('resource').filter(r=>r.initiatorType=='img'&&WADO.test(r.name)).slice(-150).map(r=>aUrl(r.name)).filter(Boolean);
+  if(!us.length)return {why:'esperando pedidos del visor'};
   const muestra=arr.slice(0,Math.min(arr.length,400));
+  // la clave del corte: un parámetro cuyo valor sale de un corte de ESTA serie y es distinto en cada corte
   let param=null,prop=null;
-  for(const k of cambian){const v=tpl.searchParams.get(k);if(!v||v.length<6)continue;
-   for(const d of muestra){const f=extractor(d,v);if(f){param=k;prop=f;break}}
-   if(param)break}
-  if(!param)return {why:'sin clave del corte (parámetros: '+keys.join(',')+'; pistas: '+pistas(muestra[0])+')'};
-  const otros=cambian.filter(k=>k!==param);
-  const raros=otros.filter(k=>!pareceAzar(vals[k]));
-  if(raros.length)return {why:'otro parámetro cambia entre cortes: '+raros.join(',')};
-  return {tpl,param,prop,vol:new Set(otros)};
+  buscar:for(let n=us.length-1;n>=0;n--){const u=us[n];for(const [k,v] of u.searchParams){if(!v||v.length<6)continue;
+    for(const d of muestra){const f=extractor(d,v);if(!f)continue;
+     const vs=new Set(muestra.map(dd=>{try{return f(dd)}catch(e){return undefined}}).filter(x=>typeof x=='string'&&x));
+     if(vs.size>=Math.max(2,Math.floor(muestra.length*0.9))){param=k;prop=f;break buscar}}}}
+  if(!param)return {why:'sin clave del corte (parámetros: '+[...us[us.length-1].searchParams.keys()].join(',')+'; pistas: '+pistas(muestra[0])+')'};
+  // solo los pedidos de esta serie; el último es el molde (ventana y tamaño de ahora)
+  const vs=new Set(arr.map(d=>{try{return prop(d)}catch(e){return undefined}}));
+  const mios=us.filter(u=>vs.has(u.searchParams.get(param)));
+  const tpl=mios[mios.length-1];
+  const vol=new Set();for(const k of new URLSearchParams(tpl.search).keys()){if(k===param)continue;const vals=[...new Set(mios.map(u=>u.searchParams.get(k)))];if(vals.length>1&&pareceAzar(vals))vol.add(k)}
+  return {tpl,param,prop,vol};
  }
  const guardar=(k,url,n)=>{PRE.map.set(k,{url,n,t:Date.now()});PRE.bytes+=n;
   if(PRE.bytes>200*1024*1024){const vs=[...PRE.map.entries()].sort((a,b)=>a[1].t-b[1].t);for(const [kk,e] of vs){if(PRE.bytes<=150*1024*1024)break;try{URL.revokeObjectURL(e.url)}catch(x){}PRE.map.delete(kk);PRE.bytes-=e.n}}};
