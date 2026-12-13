@@ -30,6 +30,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.content.SharedPreferences;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -40,6 +41,10 @@ import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewFeature;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -58,6 +63,10 @@ import java.util.regex.Pattern;
  * La app no envía datos a ningún otro lugar: el inicio de sesión y las imágenes van directo a Synapse.
  * Si el usuario inicia sesión, su usuario y contraseña quedan guardados solo en este teléfono, cifrados con el
  * almacén de llaves de Android, para rellenar el formulario la próxima vez.
+ * sm.js (solo código, nunca datos de pacientes) se guarda en el almacenamiento interno de la app con su versión:
+ * se abre con lo guardado y la versión nueva se descarga en segundo plano para la próxima vez que se abra la app.
+ * Enlace para abrir un estudio: kylapse://estudio?acceso=N (N: solo letras y dígitos, hasta 32). El número de
+ * acceso queda solo en memoria hasta que Kylapse lo busca; no se guarda.
  */
 public class MainActivity extends Activity {
     private static final String[][] HOSPITALS = {
@@ -72,12 +81,21 @@ public class MainActivity extends Activity {
     private static final String ZOOM_LOGIN =
         "(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}" +
         "m.content='width=560';})();";
-    private static final String LOADER =
-        "(function(){window.__KYL_APP=1;if(window.__SM||window.__SMV||window.__KYL_LOADING)return;" +
-        "window.__KYL_LOADING=1;var s=document.createElement('script');" +
-        "s.src='https://kylapse.github.io/kylapse/sm.js?v='+Date.now();" +
+    private static final String SM_URL = "https://kylapse.github.io/kylapse/sm.js";
+    private static final int SM_MAX = 2 * 1024 * 1024;
+    private static final Pattern SM_VER = Pattern.compile("__KYL_VER\\s*=\\s*[\"']([A-Za-z0-9._-]{1,40})[\"']");
+    private static final Pattern ACC = Pattern.compile("^[A-Za-z0-9]{1,32}$");
+    private static final String LOADER_HEAD =
+        "(function(){window.__KYL_APP=1;if(window.__SM||window.__SMV||window.__KYL_LOADING)return;window.__KYL_LOADING=1;";
+    /** Sin copia guardada: el navegador pide sm.js con dirección fija y lo guarda en su caché (GitHub Pages: 10 min y ETag). */
+    private static final String LOADER_NET = LOADER_HEAD +
+        "var s=document.createElement('script');s.src='" + SM_URL + "';" +
         "s.onerror=function(){window.__KYL_LOADING=0};" +
         "(document.body||document.documentElement).appendChild(s)})();";
+    /** sm.js guardado en el teléfono (se lee una vez al abrir la app; lo descargado en segundo plano se usa la próxima vez). */
+    private volatile String smCode = null;
+    /** Número de acceso de un enlace kylapse://estudio, solo en memoria, hasta que Kylapse lo busca. */
+    private volatile String pendingAcc = null;
 
     /** En la pantalla de inicio de sesión: rellena con lo guardado y guarda lo que el usuario escribe al entrar. */
     private static final String CRED_JS =
@@ -154,6 +172,7 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) { }
 
         web.addJavascriptInterface(new CredBridge(), "KylCred");
+        web.addJavascriptInterface(new AppBridge(), "KylApp");
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -176,7 +195,11 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if ("kylapse".equals(u.getScheme())) { showChooser(); return true; }
+                if ("kylapse".equals(u.getScheme())) {
+                    if ("estudio".equals(u.getHost())) openDeepLink(new Intent(Intent.ACTION_VIEW, u));
+                    else showChooser();
+                    return true;
+                }
                 noteAuth(u);
                 String h = u.getHost();
                 if (isSynapse(h)) return false;
@@ -229,7 +252,12 @@ public class MainActivity extends Activity {
         });
 
         prefs = getSharedPreferences("kylapse", MODE_PRIVATE);
+        // La app Preinforme (android-preinforme/, VisorActivity) compila esta clase y fija "host" antes de abrirla.
         host = prefs.getString("host", "");
+        smCode = readSavedScript();
+        new Thread(this::refreshScript, "kylapse-sm").start();
+        if (state == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0)
+            takeDeepLink(getIntent());
         buildChooser(root);
         if (state != null && !host.isEmpty()) web.restoreState(state);
         else if (host.isEmpty()) showChooser();
@@ -480,7 +508,106 @@ public class MainActivity extends Activity {
         if (p0.startsWith("/synapsesignon")) { web.evaluateJavascript(ZOOM_LOGIN, null); web.evaluateJavascript(CRED_JS, null); }
         boolean worklist = path.startsWith("/workflowui") && !path.contains("powerjacket");
         boolean viewer = path.startsWith("/imageviewer/");
-        if (worklist || viewer) web.evaluateJavascript(LOADER, null);
+        if (worklist || viewer) injectScript();
+    }
+
+    private void injectScript() {
+        String code = smCode;
+        if (code == null) { web.evaluateJavascript(LOADER_NET, null); return; }
+        web.evaluateJavascript(LOADER_HEAD + "window.__KYL_CACHED=1;\n" + code + "\n})();", null);
+        // Si la copia guardada no arrancó (archivo dañado), se descarta y se carga desde la red.
+        handler.postDelayed(() -> web.evaluateJavascript(
+            "(function(){return window.__KYL_CACHED&&!(window.__SM||window.__SMV)?'roto':'ok'})()", r -> {
+                if (r == null || !r.contains("roto")) return;
+                smCode = null;
+                new File(getFilesDir(), "sm.js").delete();
+                prefs.edit().remove("sm_ver").remove("sm_etag").apply();
+                web.evaluateJavascript("window.__KYL_CACHED=0;window.__KYL_LOADING=0;", null);
+                web.evaluateJavascript(LOADER_NET, null);
+            }), 4000);
+    }
+
+    /** sm.js guardado, o null si no hay (o no parece sm.js). */
+    private String readSavedScript() {
+        File f = new File(getFilesDir(), "sm.js");
+        if (!f.isFile() || f.length() > SM_MAX) return null;
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] b = readAll(in, SM_MAX);
+            String js = b == null ? null : new String(b, "UTF-8");
+            return js != null && js.startsWith("(") && SM_VER.matcher(js).find() ? js : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** En segundo plano: pide sm.js (con ETag, así sin cambios responde 304) y guarda la versión nueva para la próxima vez. */
+    private void refreshScript() {
+        HttpURLConnection c = null;
+        try {
+            File f = new File(getFilesDir(), "sm.js");
+            c = (HttpURLConnection) new URL(SM_URL).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(20000);
+            c.setUseCaches(false);
+            String etag = prefs.getString("sm_etag", null);
+            if (etag != null && f.isFile()) c.setRequestProperty("If-None-Match", etag);
+            if (c.getResponseCode() != 200) return; // 304: lo guardado sigue vigente
+            byte[] b = readAll(c.getInputStream(), SM_MAX);
+            if (b == null) return;
+            String js = new String(b, "UTF-8");
+            Matcher m = SM_VER.matcher(js);
+            if (!js.startsWith("(") || !m.find()) return;
+            File tmp = new File(getFilesDir(), "sm.js.tmp");
+            try (FileOutputStream out = new FileOutputStream(tmp)) { out.write(b); out.getFD().sync(); }
+            if (!tmp.renameTo(f)) { tmp.delete(); return; }
+            prefs.edit().putString("sm_ver", m.group(1)).putString("sm_etag", c.getHeaderField("ETag")).apply();
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    private static byte[] readAll(InputStream in, int max) throws java.io.IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) {
+            o.write(buf, 0, n);
+            if (o.size() > max) return null;
+        }
+        return o.toByteArray();
+    }
+
+    /** kylapse://estudio?acceso=N → deja N pendiente (solo en memoria). Devuelve si era un enlace válido. */
+    private boolean takeDeepLink(Intent i) {
+        if (i == null || !Intent.ACTION_VIEW.equals(i.getAction())) return false;
+        Uri u = i.getData();
+        if (u == null || !"kylapse".equals(u.getScheme()) || !"estudio".equals(u.getHost())) return false;
+        String a = null;
+        try { a = u.getQueryParameter("acceso"); } catch (Exception ignored) { }
+        a = a == null ? "" : a.trim();
+        if (!ACC.matcher(a).matches()) {
+            Toast.makeText(this, "Enlace de Kylapse no válido: el número de acceso lleva solo letras y dígitos (hasta 32).", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        pendingAcc = a;
+        return true;
+    }
+
+    /** Con la app ya abierta: si el buscador está cargado lo busca ahí; si no, vuelve a la lista de trabajo (que lo busca al cargar). */
+    private void openDeepLink(Intent i) {
+        if (!takeDeepLink(i) || host.isEmpty() || failed) return; // si falta elegir hospital o entrar, se busca al llegar a Synapse
+        chooser.setVisibility(View.GONE);
+        web.evaluateJavascript("(function(){var p=location.pathname.toLowerCase();if(p.indexOf('/synapsesignon')==0)return 'login';" +
+            "if(p.indexOf('/workflowui')==0&&window.__SM&&window.__SM.acc){window.__SM.acc();return 'ok'}return 'otra'})()",
+            r -> { if (r == null || r.contains("otra")) web.loadUrl(start()); });
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        openDeepLink(i);
     }
 
     private void switchToDesktopIfInside(String url) {
@@ -534,6 +661,21 @@ public class MainActivity extends Activity {
                 o.put("p", pass);
                 prefs.edit().putString("cred_" + h, encrypt(o.toString())).apply();
             } catch (Exception ignored) { }
+        }
+    }
+
+    /** Puente del enlace kylapse://estudio. Solo responde cuando la página abierta es un Synapse. */
+    private class AppBridge {
+        @JavascriptInterface
+        public String acc() {
+            if (!isSynapse(pageHost)) return "";
+            String a = pendingAcc;
+            return a == null ? "" : a;
+        }
+
+        @JavascriptInterface
+        public void accDone() {
+            if (isSynapse(pageHost)) pendingAcc = null;
         }
     }
 

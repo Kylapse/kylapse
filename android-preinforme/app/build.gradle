@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application'
+}
+
+// La versión de la app sale de preinforme-app.json (raíz del repo), el mismo archivo que la app consulta
+// para avisar que hay un APK nuevo: así el número del APK y el del aviso nunca quedan desalineados.
+def infoApp = new groovy.json.JsonSlurper().parse(rootProject.file('../preinforme-app.json'))
+def versionApp = infoApp.version as Integer
+def urlInicio = (project.findProperty('preinformeUrlInicio') ?: 'https://preinfor.me/?app=android').toString()
+
+android {
+    namespace 'cl.preinforme.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'cl.preinforme.app'
+        minSdk 24
+        targetSdk 34
+        versionCode versionApp
+        versionName "1.${versionApp}"
+        manifestPlaceholders = [urlInicio: urlInicio]
+    }
+
+    sourceSets {
+        main {
+            // El visor del PACS es la pantalla de la app Kylapse (android/app): se compila desde ahí, sin copiarla.
+            java.srcDir '../../android/app/src/main/java'
+        }
+    }
+
+    // La firma tiene que ser SIEMPRE la misma (si cambia, Android obliga a desinstalar): la pone el workflow
+    // desde los secretos del repo. Sin ellos, assembleRelease deja un APK sin firmar (no instalable).
+    signingConfigs {
+        release {
+            def ks = System.getenv('ANDROID_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

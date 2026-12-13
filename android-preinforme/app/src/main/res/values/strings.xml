@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Preinforme</string>
+    <!-- Lado app de Digital Asset Links: la TWA confía en este sitio. El otro lado es https://preinfor.me/.well-known/assetlinks.json -->
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://preinfor.me\"}}]</string>
+</resources>

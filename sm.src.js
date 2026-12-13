@@ -1,6 +1,24 @@
 (()=>{
+// Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
+window.__KYL_VER='2026.12.13.1';const VERSION=window.__KYL_VER;
+// Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
+// Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
+function timing(){if(window.__KYL_T)return window.__KYL_T;
+ const P=window.performance,now=()=>P&&P.now?P.now():Date.now(),st={},log=[],cuts=[];
+ const out=(n,ms,x)=>{const e={n,ms:Math.round(ms),x:x||''};log.push(e);if(log.length>30)log.shift();try{console.debug('[kylapse] '+n+': '+e.ms+' ms'+(x?' · '+x:''))}catch(_){}};
+ const T={
+  mark:n=>{st[n]=now();try{P.mark('kyl:'+n)}catch(_){}},
+  // desde la marca 'from' (o desde que empezó a cargar la página) hasta ahora
+  measure:(n,from,x)=>{const end=now(),s=from&&st[from]!=null?st[from]:0;try{P.measure('kyl:'+n,{start:s,end})}catch(_){}out(n,end-s,x)},
+  // un corte: desde el pedido hasta el siguiente cuadro pintado
+  cut:t0=>{try{requestAnimationFrame(()=>{const d=now()-t0;cuts.push(d);if(cuts.length>300)cuts.shift();try{P.measure('kyl:corte',{start:t0,end:t0+d});if(cuts.length%100==0)P.clearMeasures('kyl:corte')}catch(_){}})}catch(_){}},
+  rows:()=>{const r=['Kylapse '+(window.__KYL_VER||'?')+(window.__KYL_CACHED?' (guardado en la app)':''),...log.map(e=>e.n+': '+e.ms+' ms'+(e.x?' · '+e.x:''))];
+   if(cuts.length){const s=[...cuts].sort((a,b)=>a-b),q=p=>Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]);r.push('cortes ('+s.length+'): mediana '+q(.5)+' ms · p95 '+q(.95)+' ms · máx '+Math.round(s[s.length-1])+' ms')}return r},
+  show:()=>{const r=T.rows();try{console.info('[kylapse] tiempos\n'+r.join('\n'))}catch(_){}return r}};
+ return window.__KYL_T=T}
 function viewerTools(){
  if(window.__SMV){window.__SMV.show();return}
+ const T=window.__KYL_T,tm=f=>{try{if(T)f(T)}catch(e){}},pnow=()=>window.performance&&performance.now?performance.now():Date.now();
  const D=document,S=Math.max(1,Math.min(3,innerWidth/((screen&&screen.width)||innerWidth)));
  let tile=null;const errs=[];
  addEventListener('error',e=>{const t=e.target,u=t&&t!==window&&String(t.src||'');if(u&&/\/ImageViewer\/[^?]*\.js/i.test(u)){let n=0;try{n=+sessionStorage.getItem('kyl_rl')||0}catch(x){}
@@ -109,7 +127,7 @@ function viewerTools(){
  let sc=null;
  const curFrame=()=>{try{const f=fujifilm.synapse.viewer.MainViewModel.getInstance().getTileInFocus().getParentFrame();const n=f.getFrameModel().getImageDataArray().length;return n>1?{f,n}:null}catch(e){return null}};
  const jump=()=>{sc.raf=0;if(!sc.fr)return;const per=Math.max(0.4,Math.min(2,innerHeight*0.7/sc.fr.n));const tgt=Math.max(0,Math.min(sc.fr.n-1,sc.i0+Math.round((sc.y-sc.y0)/per)));
-  if(tgt!==sc.last){sc.last=tgt;try{sc.fr.f.setStartImageIndex(tgt,true)}catch(e){sc.fr=null}}};
+  if(tgt!==sc.last){sc.last=tgt;const t0=pnow();try{sc.fr.f.setStartImageIndex(tgt,true)}catch(e){sc.fr=null}tm(T=>T.cut(t0))}};
  addEventListener('touchstart',e=>{if(e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
   e.preventDefault();e.stopImmediatePropagation();const fr=curFrame();let i0=0;try{i0=fr?fr.f.getStartImageIndex():0}catch(x){}sc={y0:t.clientY,y:t.clientY,acc:0,fr,i0,last:i0,raf:0}},{capture:true,passive:false});
  addEventListener('touchmove',e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();const y=e.touches[0].clientY;
@@ -146,9 +164,13 @@ function viewerTools(){
  const pzEnd=e=>{if(!pz)return;e.preventDefault();if(e.touches.length){e.stopImmediatePropagation();return}
   if(pz.mode=='zoom'||pz.mode=='pan'){fire('mouseup',{clientX:lp?lp.x:pz.m0.x,clientY:lp?lp.y:pz.m0.y},pz.el);if(tool){const T=TOOLS[tool];setTimeout(()=>act(T[0]),50)}}pz=null};
  addEventListener('touchend',pzEnd,{capture:true,passive:false});addEventListener('touchcancel',pzEnd,{capture:true,passive:false});
+ // tiempos ocultos: cinco toques rápidos en «Eje ▾» los muestran
+ const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),['Cerrar',()=>{}]]);
+ let nTap=0,tTap=0;const ejeTap=()=>{const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap>=5){nTap=0;showTimes();return}openAxis()};
+ (async()=>{for(let i=0;i<900;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)){tm(T=>T.measure('visor: primer cuadro'));return}await new Promise(r=>setTimeout(r,100))}})();
  // al abrir: una sola imagen y, si hay, la serie venosa axial
  (async()=>{for(let i=0;i<60;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)&&D.querySelector('.SP_ThumbnailCell_L [draggable=true]'))break;await new Promise(r=>setTimeout(r,500))}
-  if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;setTimeout(hidePicker,9000);await new Promise(r=>setTimeout(r,800));try{await layout('1x1')}catch(e){}await new Promise(r=>setTimeout(r,500));act('Tile1up');
+  if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;tm(T=>T.measure('visor: cuadro y series'));setTimeout(hidePicker,9000);await new Promise(r=>setTimeout(r,800));try{await layout('1x1')}catch(e){}await new Promise(r=>setTimeout(r,500));act('Tile1up');
   const cells=[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.offsetParent&&c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText'));if(!cells.length)return;
   const g0=cells[0].closest('.SP_StudyRow_L,.SP_StudyContainer_L');const mine=cells.filter(c=>!g0||c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')===g0);
   let mod='';try{mod=JSON.parse(JSON.parse(localStorage.getItem('kyl_ctx')).kv.currentStudyData).modality||''}catch(e){}if(!/CT/i.test(mod))return;
@@ -157,10 +179,10 @@ function viewerTools(){
    if(/venos|portal|\bvp\b/i.test(d))s+=10;if(/_cc\b|_cc |\bcc\b|c\/c|con contraste|contrast/i.test(d))s+=6;if(/arterial|tard|delay|excret|sin contraste|_sc\b|_sc |\bsc\b/i.test(d))s-=8;
    if(/br4|b3\d|soft|standard|blanda/i.test(d))s+=2;if(/br6|bl6|b6\d|bone|lung|pulm|hueso|oseo/i.test(d))s-=2;if(/\b3[,.]0|\b3 ?mm/i.test(d))s+=1;return s};
   const best=mine.map(c=>[score(desc(c)),c]).filter(x=>x[0]>-99).sort((x,y)=>y[0]-x[0])[0];
-  if(best){await new Promise(r=>setTimeout(r,600));dropSeries(best[1]);await new Promise(r=>setTimeout(r,1500));act('Tile1up')}})();
+  if(best){await new Promise(r=>setTimeout(r,600));dropSeries(best[1]);await new Promise(r=>setTimeout(r,1500));act('Tile1up');tm(T=>T.measure('visor: serie elegida'))}})();
  bar.append(
   row(mk('Exámenes','p',openExams),mk('Ventana ▾','p',openWin),mk('Series','p',openSeries),medB),
-  row(mk('▲',0,()=>key('ArrowUp','ArrowUp',38),1),mk('▼',0,()=>key('ArrowDown','ArrowDown',40),1),lay,mk('Eje ▾',0,openAxis),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
+  row(mk('▲',0,()=>{const t0=pnow();key('ArrowUp','ArrowUp',38);tm(T=>T.cut(t0))},1),mk('▼',0,()=>{const t0=pnow();key('ArrowDown','ArrowDown',40);tm(T=>T.cut(t0))},1),lay,mk('Eje ▾',0,ejeTap),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
  pill.addEventListener('click',()=>{if(Date.now()-(+pill.dataset.t||0)<700)return;bar.style.display='flex';pill.style.display='none'});
  D.body.append(panel,bar,pill);
  window.__SMV={show:()=>{bar.style.display='flex';pill.style.display='none'}};
@@ -172,6 +194,7 @@ function viewerTools(){
   setTimeout(()=>{if([...D.querySelectorAll('.TileView_IV')].some(vis)){try{sessionStorage.removeItem('kyl_rl')}catch(x){}return}const mob=/Mobile/.test(navigator.userAgent);
    pick('diag',[['El visor no cargó imágenes.'+(mob?' Synapse ve este navegador como celular: en Chrome activa "Sitio de escritorio" (menú ⋮) y vuelve a abrir el examen.':' Mándale una captura de esto a Alberto.')],['Si estás con datos móviles, el visor de Synapse pesa varios MB y puede cortarse: prueba con WiFi o toca Reintentar.'],['Datos: '+diag()],['Reintentar',()=>{try{sessionStorage.removeItem('kyl_rl')}catch(x){}location.reload()}],['Cerrar',()=>{}]])},25000);
 }
+const T=timing();
 if(/^\/ImageViewer\//i.test(location.pathname)){viewerTools();return}
 if(window.__SM){window.__SM.open();return}
 const USER=(window.SynapseSignOn&&SynapseSignOn.Session&&SynapseSignOn.Session.UserName)||'BECADO3',ID=encodeURIComponent('/Synapse/All Studies');
@@ -208,6 +231,8 @@ const css=`
 #sm .upd{background:none;border:1px solid #2E4140;color:#9AB0AB;border-radius:8px;font-size:12px;padding:4px 8px}
 #sm .msg{text-align:center;color:#9AB0AB;padding:40px 16px}
 #sm .err{color:#E05A4E}
+#sm .tm{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;max-height:50vh;overflow-y:auto;background:#0D1A19;border:1px solid #76D7B5;border-radius:12px;padding:12px;font-size:13px;color:#E6EEEC}
+#sm .tm b{display:block;margin-bottom:6px;color:#9AB0AB}
 `;
 const norm=s=>String(s||'').toUpperCase().replace(/[^0-9K]/g,'').replace(/^0+/,'');
 function dv(b){let s=0,m=2;for(let i=b.length-1;i>=0;i--){s+=+b[i]*m;m=m==7?2:m+1}const r=11-s%11;return r==11?'0':r==10?'K':String(r)}
@@ -235,6 +260,26 @@ async function search(raw){
  res.forEach(x=>{const k=norm(x.externalPatientID);if((k==full||k==body)&&!seen.has(x.instanceEUID))seen.set(x.instanceEUID,x)});
  return [...seen.values()].sort((a,b)=>String(b.displayTimestamp).localeCompare(a.displayTimestamp));
 }
+// N.º de acceso: mismo Query/Retrieve de la lista de trabajo, filtro risStudyEUID «equals» (la columna que el visor recibe como
+// accessionNumber; el cliente de Preinforme consulta igual). Se confirma en el teléfono que cada fila traiga ese mismo acceso.
+const ACC_RE=/^[A-Za-z0-9]{1,32}$/;
+const accOk=v=>{v=String(v==null?'':v).trim();return ACC_RE.test(v)?v:null};
+async function searchAcc(a){
+ const b=()=>{const x=mk(a,'risStudyEUID');x.Filters[0].Operator='equals';return x};
+ const r=await post('Query',Object.assign({ForceRefresh:true},b()));if(!r.Succeeded)return[];
+ if(r.NumResults>50)throw new Error('Synapse devolvió demasiados estudios para ese número de acceso.');
+ const d=r.NumResults>0?await post('Retrieve',Object.assign({Length:50,Offset:0,SessionID:r.SessionID},b())):{Records:[]};
+ const A=a.toUpperCase(),seen=new Map();
+ (d.Records||[]).forEach(x=>{if(String(x.risStudyEUID||'').toUpperCase().split(/[,;\s]+/).includes(A)&&!seen.has(x.instanceEUID))seen.set(x.instanceEUID,x)});
+ return [...seen.values()].sort((a,b)=>String(b.displayTimestamp).localeCompare(a.displayTimestamp));
+}
+// Entrada desde fuera: la app (kylapse://estudio?acceso=N, vía KylApp) o la URL de Synapse con #kylapse-acceso=N (marcador)
+function takeAcc(){let a=null;
+ try{if(window.KylApp&&KylApp.acc)a=KylApp.acc()||null}catch(e){}
+ try{const h=location.hash||'',m=/(?:^#|&)kylapse-acceso=([^&]*)/.exec(h);if(m){if(a==null){try{a=decodeURIComponent(m[1])}catch(e){a=m[1]}}
+  const r=h.replace(/(^#|&)kylapse-acceso=[^&]*/,'$1').replace(/^#&/,'#');history.replaceState(history.state,'',location.pathname+location.search+(r=='#'?'':r))}}catch(e){}
+ return a}
+const accDone=()=>{try{window.KylApp&&KylApp.accDone&&KylApp.accDone()}catch(e){}};
 async function report(iuid,ds){
  const h=await (await fetch('/WorkflowUI/Worklist/Print?printWidget=reports&studyIuid='+encodeURIComponent(iuid)+'&datasource='+encodeURIComponent(ds||'SJDPACS'))).text();
  if(h.includes('An error occurred'))throw new Error('No se pudo leer el informe');
@@ -246,13 +291,17 @@ async function report(iuid,ds){
 const fdate=s=>{const d=new Date(s);if(isNaN(d))return s||'';const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
 // ---------- UI ----------
 let rows=[],modSel='Todas';
+// tiempos ocultos: cinco toques rápidos en KYLAPSE
+let nTap=0,tTap=0;
+function brandTap(){const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap<5)return;nTap=0;
+ const box=$('div',{class:'tm'},$('b',{},'Tiempos (solo en este teléfono, no se envían)'),...T.show().map(t=>$('div',{},t)),$('button',{class:'upd',style:'margin-top:8px',on:{click:()=>box.remove()}},'Cerrar'));root.append(box)}
 const inp=$('input',{type:'text',inputmode:'text',autocomplete:'off',autocapitalize:'words',spellcheck:'false',placeholder:'RUT o Apellidos, Nombre'});
 const goBtn=$('button',{class:'go'},'Buscar');
 const chips=$('div',{class:'chips'});
-const list=$('div',{class:'list'},$('div',{class:'msg'},'Busca por RUT (con o sin puntos y guion) o por nombre: Apellido Paterno Apellido Materno, Nombres.'));
+const list=$('div',{class:'list'},$('div',{class:'msg'},'Busca por RUT (con o sin puntos y guion) o por nombre: Apellido Paterno Apellido Materno, Nombres. Por número de acceso, con # delante: #123456.'));
 const root=$('div',{id:'sm'},$('style',{},css),
  $('div',{class:'top'},
-  $('div',{class:'row',style:'margin-bottom:9px'},$('div',{class:'brand'},'KYL',$('span',{style:'color:#ED1A3A'},'A'),'PSE',$('span',{class:'hs'},' · '+(/^sjdpacs\./.test(location.host)?'HSJD':/^smnpacs/.test(location.host)?'SSMN':location.host.split('.')[0].toUpperCase()))),$('div',{style:'display:flex;gap:6px'},$('button',{class:'upd',on:{click:()=>histView()}},'Historial'),$('button',{class:'upd',on:{click:()=>changeUser()}},'Usuario'),window.__KYL_APP?$('button',{class:'upd',on:{click:()=>{location.href='kylapse://hospital'}}},'Hospital'):null)),
+  $('div',{class:'row',style:'margin-bottom:9px'},$('div',{class:'brand',on:{click:brandTap}},'KYL',$('span',{style:'color:#ED1A3A'},'A'),'PSE',$('span',{class:'hs'},' · '+(/^sjdpacs\./.test(location.host)?'HSJD':/^smnpacs/.test(location.host)?'SSMN':location.host.split('.')[0].toUpperCase()))),$('div',{style:'display:flex;gap:6px'},$('button',{class:'upd',on:{click:()=>histView()}},'Historial'),$('button',{class:'upd',on:{click:()=>changeUser()}},'Usuario'),window.__KYL_APP?$('button',{class:'upd',on:{click:()=>{location.href='kylapse://hospital'}}},'Hospital'):null)),
   $('div',{class:'row'},inp,goBtn),chips),list);
 async function changeUser(){
  if(!confirm('¿Cerrar la sesión de Synapse para entrar con otro usuario?'))return;
@@ -333,13 +382,14 @@ function saveList(r){
 }
 function openImgs(r,btn){
  if(!window.dcm||!dcm.cc){btn.textContent='Abre Kylapse desde la lista de trabajo';return}
+ T.mark('abrir');
  const w=window.__KYL_APP?null:window.open('about:blank','smviewer');
  if(!window.__KYL_APP&&!w){btn.textContent='Chrome bloqueó la pestaña: permite ventanas emergentes';return}
  if(allRows.some(x=>x.instanceEUID==r.instanceEUID))saveList(r);
- studyCtx(r).then(()=>{
+ studyCtx(r).then(()=>{T.measure('abrir: contexto del estudio','abrir');
   if(window.__KYL_APP){location.href='/ImageViewer/layout';return}
   w.location.href='/ImageViewer/layout';
-  const code='var studyCtx='+studyCtx+';('+viewerTools+')()';let k=0;
+  const code='('+timing+')();window.__KYL_VER='+JSON.stringify(VERSION)+';var studyCtx='+studyCtx+';('+viewerTools+')()';let k=0;
   const iv=setInterval(()=>{k++;try{if(w.closed||k>240){clearInterval(iv);return}const d=w.document;if(d.body&&d.querySelector('.TileView_IV')&&!w.__SMV&&w.location.pathname.indexOf('/ImageViewer/')==0){const s=d.createElement('script');s.textContent=code;d.body.append(s);s.remove();clearInterval(iv)}}catch(e){}},500);
  });
 }
@@ -349,19 +399,39 @@ function acts(r){
  b.push($('button',{class:'btn',on:{click:e=>{e.stopPropagation();const t=e.target.closest('.rep').firstChild;navigator.clipboard&&navigator.clipboard.writeText(t.textContent||'');e.target.textContent='Copiado'}}},'Copiar informe'));
  return $('div',{class:'acts'},b)}
 async function run(){
- const v=inp.value.trim();if(!v)return;inp.blur();msg('Buscando…');try{sessionStorage.setItem('kyl_rut',v)}catch(e){}
- try{const byRut=isRut(v);allRows=byRut?await search(v):await searchName(v);rows=allRows;modSel='Todas';
+ const v=inp.value.trim();if(!v)return;if(/^#/.test(v))return runAcc(v.slice(1),false);inp.blur();msg('Buscando…');try{sessionStorage.setItem('kyl_rut',v)}catch(e){}T.mark('buscar');
+ try{const byRut=isRut(v);allRows=byRut?await search(v):await searchName(v);rows=allRows;modSel='Todas';T.measure('lista','buscar',(byRut?'RUT':'nombre')+' · '+rows.length+' estudio(s)');
   if(!rows.length){chips.replaceChildren();msg(byRut?'Sin estudios para ese RUT.':'Sin pacientes con ese nombre. Escríbelo como Apellido Paterno Apellido Materno, Nombres.');return}
   if(new Set(allRows.map(pkey)).size>1){renderPatients();return}
   renderChips();renderList()}
  catch(e){chips.replaceChildren();msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
 }
+async function runAcc(raw,auto){
+ const a=accOk(raw);
+ if(!a){accDone();chips.replaceChildren();msg('Número de acceso no válido: solo letras y dígitos, hasta 32.',true);return}
+ inp.value='#'+a;inp.blur();msg('Buscando el N.º de acceso '+a+'…');try{sessionStorage.setItem('kyl_rut','#'+a)}catch(e){}T.mark('buscar');
+ try{allRows=await searchAcc(a);rows=allRows;modSel='Todas';accDone();T.measure('lista','buscar','acceso · '+rows.length+' estudio(s)');
+  if(!rows.length){chips.replaceChildren();msg('Sin estudios con el N.º de acceso '+a+'.');return}
+  if(new Set(allRows.map(pkey)).size>1){renderPatients();return}
+  renderChips();renderList();
+  if(auto&&rows.length==1)openOne(rows[0])}
+ catch(e){const ses=/JSON|HTTP 40/.test(e.message);if(!ses)accDone();chips.replaceChildren();msg(ses?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
+}
+// Un solo estudio: en la app abre el visor directo; en el navegador (marcador) abre su tarjeta, porque Chrome bloquea
+// una pestaña nueva que no sale de un toque: queda a un toque de «Ver imágenes».
+async function openOne(r){
+ if(window.__KYL_APP&&(r.studyImageCount||0)>0){for(let i=0;i<75&&!(window.dcm&&dcm.cc);i++)await new Promise(z=>setTimeout(z,200));
+  msg('Abriendo el estudio…');openImgs(r,{set textContent(t){if(t)msg(t,true)}});return}
+ const h=list.querySelector('.card .hd');if(h)h.click()}
+function checkAcc(){const a=takeAcc();if(a==null)return false;runAcc(a,true);return true}
+addEventListener('hashchange',()=>{if(!/kylapse-acceso=/.test(location.hash))return;if(!root.isConnected)open();else checkAcc()});
 goBtn.onclick=run;inp.addEventListener('keydown',e=>{if(e.key=='Enter')run()});
 let vp=document.querySelector('meta[name=viewport]'),vpOld=vp&&vp.content;
 const reo=$('button',{style:'position:fixed;right:12px;bottom:14px;z-index:2147483600;font:300 15px Roboto,Arial,sans-serif;letter-spacing:2px;padding:10px 16px;border-radius:20px;border:0;background:#38946D;color:#FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,.4)',on:{click:()=>{reo.remove();open()}}},'KYL',$('span',{style:'color:#ED1A3A;font-weight:700'},'A'),'PSE');
+let entered=0;
 function fit(){const sw=(screen&&screen.width)||innerWidth,z=innerWidth/sw;root.style.zoom=z>1.15?String(z):''}
 addEventListener('resize',()=>{if(root.isConnected)fit()});
-function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){inp.value=last;run()}else setTimeout(()=>inp.focus(),50)}
+function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();if(!entered){entered=1;T.measure('entrar: página → buscador')}if(checkAcc())return;let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){inp.value=last;run()}else setTimeout(()=>inp.focus(),50)}
 function close(){root.remove();document.documentElement.style.overflow='';if(vpOld!=null)vp.content=vpOld;if(window.__KYL_APP)document.body.append(reo)}
-window.__SM={open,close,search};window.__SMopen=r=>openImgs(r,{textContent:''});open();
+window.__SM={open,close,search,acc:()=>{if(!root.isConnected)open();else checkAcc()}};window.__SMopen=r=>openImgs(r,{textContent:''});open();
 })();
