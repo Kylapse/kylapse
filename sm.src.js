@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.13.2';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.13.3';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -165,7 +165,19 @@ function viewerTools(){
   if(pz.mode=='zoom'||pz.mode=='pan'){fire('mouseup',{clientX:lp?lp.x:pz.m0.x,clientY:lp?lp.y:pz.m0.y},pz.el);if(tool){const T=TOOLS[tool];setTimeout(()=>act(T[0]),50)}}pz=null};
  addEventListener('touchend',pzEnd,{capture:true,passive:false});addEventListener('touchcancel',pzEnd,{capture:true,passive:false});
  // tiempos ocultos: cinco toques rápidos en «Eje ▾» los muestran
- const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),['Cerrar',()=>{}]]);
+ // Carga de cortes (para hacer la precarga): solo nombres, conteos y tiempos; los números de las direcciones van tapados.
+ const carga=()=>{const o=[];const tap=u=>String(u).split('?')[0].replace(/^https?:\/\/[^/]+/,'').replace(/[0-9a-f]{8,}|\d+/gi,'#').slice(-90);
+  try{const fr=curFrame();if(!fr){o.push('carga: sin serie')}else{const arr=fr.f.getFrameModel().getImageDataArray(),x=arr[0];
+   const fn=new Set();let p=x;for(let k=0;p&&k<4;k++,p=Object.getPrototypeOf(p))Object.getOwnPropertyNames(p).forEach(m=>{try{if(/load|cach|fetch|pixel|ready|status|request|decod|prog/i.test(m))fn.add(m+(typeof x[m]=='function'?'()':''))}catch(e){}});
+   const lc=arr.filter(d=>{try{return typeof d.isLoaded=='function'?d.isLoaded():!!(d.loaded||d.isPixelDataLoaded||d.pixelData)}catch(e){return false}}).length;
+   o.push('carga: '+lc+'/'+arr.length+' cortes','métodos: '+([...fn].slice(0,30).join(' ')||'-'))}}catch(e){o.push('carga: '+String(e&&e.message||e).slice(0,80))}
+  try{const rs=performance.getEntriesByType('resource').filter(r=>/xmlhttprequest|fetch|img|other/.test(r.initiatorType)&&/view|image|pixel|frame|dicom|wado|render|tile/i.test(r.name));
+   const ds=rs.map(r=>r.duration).sort((a,b)=>a-b),q=f=>ds.length?Math.round(ds[Math.min(ds.length-1,Math.floor(f*ds.length))]):0,kb=rs.reduce((t,r)=>t+(r.transferSize||0),0)/1024;
+   o.push('pedidos de imagen: '+rs.length+' · mediana '+q(.5)+' ms · p95 '+q(.95)+' ms · '+Math.round(kb)+' KB');
+   [...new Set(rs.slice(-40).map(r=>r.initiatorType+' '+tap(r.name)))].slice(-4).forEach(u=>o.push('forma: '+u))}catch(e){}
+  try{const V=fujifilm.synapse.viewer,ks=[];for(const nm of Object.keys(V))if(/action/i.test(nm)&&V[nm]&&typeof V[nm]=='object')Object.keys(V[nm]).forEach(k=>{if(/load|cine|cach|fetch|prel|stack/i.test(k))ks.push(k)});o.push('acciones: '+(ks.slice(0,20).join(' ')||'-'))}catch(e){}
+  return o};
+ const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),...carga().map(t=>[t]),['Cerrar',()=>{}]]);
  let nTap=0,tTap=0;const ejeTap=()=>{const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap>=5){nTap=0;showTimes();return}openAxis()};
  (async()=>{for(let i=0;i<900;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)){tm(T=>T.measure('visor: primer cuadro'));return}await new Promise(r=>setTimeout(r,100))}})();
  // al abrir: una sola imagen y, si hay, la serie venosa axial
