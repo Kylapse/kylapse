@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.13.4';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.13.5';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -148,6 +148,19 @@ function viewerTools(){
  const leer=(d,m)=>{try{return d[m]}catch(e){return undefined}};
  const listo=d=>{const v=leer(d,'isLoaded');try{return typeof v=='function'?!!v.call(d):v===true}catch(e){return false}};
  const pareceAzar=vs=>vs.every(v=>/^\d{10,}$|^[0-9a-f-]{16,}$/i.test(v||''));
+ // Cómo sacar de un corte el valor del parámetro de la dirección: una propiedad de texto, un método sin argumentos cuyo nombre
+ // habla de uid/clave (p. ej. getDicomCacheKey()), o una propiedad de un objeto anidado; si el valor viene dentro de un texto
+ // más largo, se toma la pieza (separada por lo que no es número ni punto) en la misma posición.
+ const SUG=/uid|key|instance|sop|object|clave/i;
+ const candidatos=d=>{const o=[];for(const n of nombres(d)){const x=leer(d,n);
+   if(typeof x=='string')o.push([n,dd=>leer(dd,n)]);
+   else if(typeof x=='function'&&x.length===0&&/^get/.test(n)&&SUG.test(n))o.push([n+'()',dd=>{try{return dd[n]()}catch(e){return undefined}}]);
+   else if(x&&typeof x=='object'&&!Array.isArray(x)&&SUG.test(n))for(const m of nombres(x).slice(0,60)){if(typeof leer(x,m)=='string')o.push([n+'.'+m,dd=>{const y=leer(dd,n);return y&&leer(y,m)}])}}
+  return o};
+ const extractor=(d,v)=>{for(const [,get] of candidatos(d)){const x=get(d);if(typeof x!='string')continue;if(x===v)return get;
+   if(x.includes(v)){const p=x.split(/[^0-9.]+/),i=p.indexOf(v);if(i>=0)return dd=>{const y=get(dd);return typeof y=='string'?y.split(/[^0-9.]+/)[i]:undefined}}}
+  return null};
+ const pistas=d=>{if(!d)return '-';return candidatos(d).filter(([n])=>SUG.test(n)).slice(0,6).map(([n,get])=>{const x=get(d);return n+'='+(typeof x=='string'?x.replace(/\d+/g,'#').slice(0,40):typeof x)}).join(' ')||'ninguna'};
  function aprender(arr){
   const us=performance.getEntriesByType('resource').filter(r=>r.initiatorType=='img'&&WADO.test(r.name)).slice(-60).map(r=>aUrl(r.name)).filter(Boolean);
   if(us.length<2)return {why:'esperando pedidos del visor'};
@@ -158,9 +171,9 @@ function viewerTools(){
   const muestra=arr.slice(0,Math.min(arr.length,400));
   let param=null,prop=null;
   for(const k of cambian){const v=tpl.searchParams.get(k);if(!v||v.length<6)continue;
-   for(const d of muestra){const m=nombres(d).find(n=>{const x=leer(d,n);return typeof x=='string'&&x===v});if(m){param=k;prop=m;break}}
+   for(const d of muestra){const f=extractor(d,v);if(f){param=k;prop=f;break}}
    if(param)break}
-  if(!param)return {why:'sin clave del corte (parámetros: '+keys.join(',')+')'};
+  if(!param)return {why:'sin clave del corte (parámetros: '+keys.join(',')+'; pistas: '+pistas(muestra[0])+')'};
   const otros=cambian.filter(k=>k!==param);
   const raros=otros.filter(k=>!pareceAzar(vals[k]));
   if(raros.length)return {why:'otro parámetro cambia entre cortes: '+raros.join(',')};
@@ -180,7 +193,7 @@ function viewerTools(){
   PRE.busy=true;PRE.fm=fm;PRE.done=false;PRE.param=a.param;PRE.vol=a.vol;PRE.why='';PRE.ok=0;PRE.t0=pnow();tm(T=>T.mark('precarga'));
   let i0=0;try{i0=fr.f.getStartImageIndex()}catch(e){}
   const orden=[];for(let s=0;orden.length<arr.length&&s<arr.length;s++){if(i0+s<arr.length)orden.push(i0+s);if(s&&i0-s>=0)orden.push(i0-s)}
-  const cola=[];for(const i of orden){const d=arr[i];if(listo(d))continue;const v=leer(d,a.prop);if(typeof v!='string'||!v)continue;
+  const cola=[];for(const i of orden){const d=arr[i];if(listo(d))continue;const v=a.prop(d);if(typeof v!='string'||!v)continue;
    const u=new URL(a.tpl.href);u.searchParams.set(a.param,v);const k=clave(u.href);if(!PRE.map.has(k))cola.push([u.href,k])}
   PRE.tot=cola.length;let corte=false;
   const obrero=async()=>{while(cola.length&&!corte&&PRE.fm===fm){const [u,k]=cola.shift();
