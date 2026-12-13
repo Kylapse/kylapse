@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.13.3';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.13.4';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -135,6 +135,58 @@ function viewerTools(){
   sc.acc+=y-sc.y;sc.y=y;while(sc.acc>=1.2){key('ArrowDown','ArrowDown',40);sc.acc-=1.2}while(sc.acc<=-1.2){key('ArrowUp','ArrowUp',38);sc.acc+=1.2}},{capture:true,passive:false});
  const scEnd=e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();if(!e.touches.length)sc=null};
  addEventListener('touchend',scEnd,{capture:true,passive:false});addEventListener('touchcancel',scEnd,{capture:true,passive:false});
+ // Precarga de la serie. El visor pide cada corte como imagen (img /ViewerService/api/wado) recién al mostrarlo, y eso se ve
+ // como «descargando» al deslizar. Se aprende la forma de la dirección de los pedidos que el visor ya hizo, se busca en los
+ // cortes de la serie la propiedad cuyo valor es el parámetro que cambia entre cortes, y se bajan todos (4 a la vez, desde el
+ // corte actual hacia afuera) a la memoria de esta pestaña; cuando el visor pide un corte ya bajado, recibe esa copia.
+ // Nada se guarda en el teléfono: vive en memoria mientras el visor está abierto (tope 200 MB, sale lo más antiguo).
+ const PRE={map:new Map(),bytes:0,ok:0,tot:0,t0:0,ms:0,hits:0,why:'esperando',fm:null,busy:false,done:false,param:'',vol:new Set()};
+ const WADO=/\/ViewerService\/api\/wado\?/i;
+ const aUrl=u=>{try{return new URL(String(u),location.href)}catch(e){return null}};
+ const clave=u=>{const x=aUrl(u);if(!x)return null;const p=new URLSearchParams(x.search);PRE.vol.forEach(k=>p.delete(k));p.sort();return x.pathname.toLowerCase()+'?'+p};
+ const nombres=d=>{const s=new Set();let p=d;for(let k=0;p&&k<4&&p!==Object.prototype;k++,p=Object.getPrototypeOf(p))Object.getOwnPropertyNames(p).forEach(m=>s.add(m));return [...s]};
+ const leer=(d,m)=>{try{return d[m]}catch(e){return undefined}};
+ const listo=d=>{const v=leer(d,'isLoaded');try{return typeof v=='function'?!!v.call(d):v===true}catch(e){return false}};
+ const pareceAzar=vs=>vs.every(v=>/^\d{10,}$|^[0-9a-f-]{16,}$/i.test(v||''));
+ function aprender(arr){
+  const us=performance.getEntriesByType('resource').filter(r=>r.initiatorType=='img'&&WADO.test(r.name)).slice(-60).map(r=>aUrl(r.name)).filter(Boolean);
+  if(us.length<2)return {why:'esperando pedidos del visor'};
+  const tpl=us[us.length-1],keys=[...new URLSearchParams(tpl.search).keys()];
+  const vals={};keys.forEach(k=>vals[k]=[...new Set(us.map(u=>u.searchParams.get(k)))]);
+  const cambian=keys.filter(k=>vals[k].length>1);
+  // el valor de cada parámetro que cambia → en qué cortes aparece (como valor de una propiedad del corte)
+  const muestra=arr.slice(0,Math.min(arr.length,400));
+  let param=null,prop=null;
+  for(const k of cambian){const v=tpl.searchParams.get(k);if(!v||v.length<6)continue;
+   for(const d of muestra){const m=nombres(d).find(n=>{const x=leer(d,n);return typeof x=='string'&&x===v});if(m){param=k;prop=m;break}}
+   if(param)break}
+  if(!param)return {why:'sin clave del corte (parámetros: '+keys.join(',')+')'};
+  const otros=cambian.filter(k=>k!==param);
+  const raros=otros.filter(k=>!pareceAzar(vals[k]));
+  if(raros.length)return {why:'otro parámetro cambia entre cortes: '+raros.join(',')};
+  return {tpl,param,prop,vol:new Set(otros)};
+ }
+ const guardar=(k,url,n)=>{PRE.map.set(k,{url,n,t:Date.now()});PRE.bytes+=n;
+  if(PRE.bytes>200*1024*1024){const vs=[...PRE.map.entries()].sort((a,b)=>a[1].t-b[1].t);for(const [kk,e] of vs){if(PRE.bytes<=150*1024*1024)break;try{URL.revokeObjectURL(e.url)}catch(x){}PRE.map.delete(kk);PRE.bytes-=e.n}}};
+ // el visor recibe la copia en memoria; si lee .src de vuelta, ve la dirección que pidió
+ try{const ds=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+  const cambiar=(img,v)=>{const s=String(v);if(WADO.test(s)){const e=PRE.map.get(clave(s));if(e){PRE.hits++;e.t=Date.now();img.__kylSrc=s;return e.url}}img.__kylSrc=null;return v};
+  Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:ds.enumerable,get(){return this.__kylSrc||ds.get.call(this)},set(v){ds.set.call(this,cambiar(this,v))}});
+  const sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){if(this instanceof HTMLImageElement&&String(n).toLowerCase()=='src')v=cambiar(this,v);return sa.call(this,n,v)};
+ }catch(e){PRE.why='sin intercepción: '+String(e&&e.message||e).slice(0,60)}
+ async function precargar(){if(PRE.busy)return;const fr=curFrame();if(!fr)return;let fm,arr;try{fm=fr.f.getFrameModel();arr=fm.getImageDataArray()}catch(e){return}
+  if(PRE.fm===fm&&PRE.done)return;
+  const a=aprender(arr);if(a.why){PRE.why=a.why;return}
+  PRE.busy=true;PRE.fm=fm;PRE.done=false;PRE.param=a.param;PRE.vol=a.vol;PRE.why='';PRE.ok=0;PRE.t0=pnow();tm(T=>T.mark('precarga'));
+  let i0=0;try{i0=fr.f.getStartImageIndex()}catch(e){}
+  const orden=[];for(let s=0;orden.length<arr.length&&s<arr.length;s++){if(i0+s<arr.length)orden.push(i0+s);if(s&&i0-s>=0)orden.push(i0-s)}
+  const cola=[];for(const i of orden){const d=arr[i];if(listo(d))continue;const v=leer(d,a.prop);if(typeof v!='string'||!v)continue;
+   const u=new URL(a.tpl.href);u.searchParams.set(a.param,v);const k=clave(u.href);if(!PRE.map.has(k))cola.push([u.href,k])}
+  PRE.tot=cola.length;let corte=false;
+  const obrero=async()=>{while(cola.length&&!corte&&PRE.fm===fm){const [u,k]=cola.shift();
+   try{const r=await fetch(u,{credentials:'same-origin'});if(!r.ok){PRE.why='HTTP '+r.status;corte=true;break}const b=await r.blob();guardar(k,URL.createObjectURL(b),b.size);PRE.ok++}catch(e){PRE.why='red: '+String(e&&e.message||e).slice(0,40);corte=true}}};
+  try{await Promise.all([obrero(),obrero(),obrero(),obrero()])}finally{PRE.ms=Math.round(pnow()-PRE.t0);PRE.busy=false;PRE.done=!corte&&PRE.fm===fm;tm(T=>T.measure('precarga','precarga',PRE.ok+'/'+PRE.tot+' cortes'))}}
+ setInterval(()=>{precargar().catch(()=>{PRE.busy=false})},1500);
  // ROI / Regla: el dedo dibuja; mantener apretado sin mover borra la medida
  let pend=null,lpT=0;
  addEventListener('touchstart',e=>{if(!tool||e.touches.length!=1)return;const t=e.touches[0],el=onTile(t.clientX,t.clientY);if(!el)return;
@@ -169,8 +221,9 @@ function viewerTools(){
  const carga=()=>{const o=[];const tap=u=>String(u).split('?')[0].replace(/^https?:\/\/[^/]+/,'').replace(/[0-9a-f]{8,}|\d+/gi,'#').slice(-90);
   try{const fr=curFrame();if(!fr){o.push('carga: sin serie')}else{const arr=fr.f.getFrameModel().getImageDataArray(),x=arr[0];
    const fn=new Set();let p=x;for(let k=0;p&&k<4;k++,p=Object.getPrototypeOf(p))Object.getOwnPropertyNames(p).forEach(m=>{try{if(/load|cach|fetch|pixel|ready|status|request|decod|prog/i.test(m))fn.add(m+(typeof x[m]=='function'?'()':''))}catch(e){}});
-   const lc=arr.filter(d=>{try{return typeof d.isLoaded=='function'?d.isLoaded():!!(d.loaded||d.isPixelDataLoaded||d.pixelData)}catch(e){return false}}).length;
+   const lc=arr.filter(listo).length;
    o.push('carga: '+lc+'/'+arr.length+' cortes','métodos: '+([...fn].slice(0,30).join(' ')||'-'))}}catch(e){o.push('carga: '+String(e&&e.message||e).slice(0,80))}
+  o.push('precarga: '+PRE.ok+'/'+PRE.tot+' cortes'+(PRE.ms?' en '+PRE.ms+' ms':PRE.busy?' (bajando)':'')+' · '+Math.round(PRE.bytes/1048576)+' MB · usados '+PRE.hits+(PRE.param?' · clave '+PRE.param:'')+(PRE.why?' · '+PRE.why:''));
   try{const rs=performance.getEntriesByType('resource').filter(r=>/xmlhttprequest|fetch|img|other/.test(r.initiatorType)&&/view|image|pixel|frame|dicom|wado|render|tile/i.test(r.name));
    const ds=rs.map(r=>r.duration).sort((a,b)=>a-b),q=f=>ds.length?Math.round(ds[Math.min(ds.length-1,Math.floor(f*ds.length))]):0,kb=rs.reduce((t,r)=>t+(r.transferSize||0),0)/1024;
    o.push('pedidos de imagen: '+rs.length+' · mediana '+q(.5)+' ms · p95 '+q(.95)+' ms · '+Math.round(kb)+' KB');
