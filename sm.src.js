@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.13.1';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.13.2';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -268,7 +268,8 @@ async function searchAcc(a){
  const b=()=>{const x=mk(a,'risStudyEUID');x.Filters[0].Operator='equals';return x};
  const r=await post('Query',Object.assign({ForceRefresh:true},b()));if(!r.Succeeded)return[];
  if(r.NumResults>50)throw new Error('Synapse devolvió demasiados estudios para ese número de acceso.');
- const d=r.NumResults>0?await post('Retrieve',Object.assign({Length:50,Offset:0,SessionID:r.SessionID},b())):{Records:[]};
+ // Retrieve va con Filters vacío (el filtro ya quedó en la sesión del Query): con el filtro «equals» repetido, Synapse responde 500.
+ const d=r.NumResults>0?await post('Retrieve',Object.assign({Length:50,Offset:0,SessionID:r.SessionID},b(),{Filters:[]})):{Records:[]};
  const A=a.toUpperCase(),seen=new Map();
  (d.Records||[]).forEach(x=>{if(String(x.risStudyEUID||'').toUpperCase().split(/[,;\s]+/).includes(A)&&!seen.has(x.instanceEUID))seen.set(x.instanceEUID,x)});
  return [...seen.values()].sort((a,b)=>String(b.displayTimestamp).localeCompare(a.displayTimestamp));
