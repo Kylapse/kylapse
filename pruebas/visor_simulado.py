@@ -14,13 +14,14 @@ import http.server
 import json
 import socketserver
 import sys
+import time
 import urllib.parse
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 HERE = REPO
 KB = 300  # tamaño de cada corte que entrega el wado simulado
-STATE = {'picker': 'shown'}
+STATE = {'picker': 'shown', 'lento': 0}
 PNG_CABEZA = bytes.fromhex('89504e470d0a1a0a')
 
 VIEWER = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>IV</title>
@@ -107,11 +108,16 @@ class H(http.server.SimpleHTTPRequestHandler):
         if u.path == '/ImageViewer/precarga':
             return self._send(200, PRECARGA.replace('__N__', q.get('n', ['400'])[0]))
         if u.path == '/ViewerService/api/wado':
+            if STATE['lento']:
+                time.sleep(STATE['lento'] / 1000)
             return self._send(200, PNG_CABEZA + b'\0' * (KB * 1024), 'image/png')
         if u.path.startswith('/ImageViewer/'):
             return self._send(200, VIEWER.replace('__MODE__', STATE['picker']), pp='unload=(self)')
         if u.path == '/control':
-            STATE['picker'] = q['picker'][0]
+            if 'picker' in q:
+                STATE['picker'] = q['picker'][0]
+            if 'lento' in q:
+                STATE['lento'] = int(q['lento'][0])
             return self._send(200, json.dumps(STATE), 'application/json')
         if u.path == '/sm.js':
             return self._send(200, (REPO / 'sm.js').read_bytes(), 'application/javascript')

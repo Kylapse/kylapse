@@ -139,6 +139,32 @@ s=socketserver.ThreadingTCPServer(("127.0.0.1",{PUERTO}),v.H);s.serve_forever()'
             chk(mb2 and int(mb2.group(1)) == 100 and int(mb2.group(2)) <= 60,
                 f'segunda serie entera, sacando cortes de la primera → {l2}')
             ctx.close()
+
+            # --- al cambiar de serie a mitad de la precarga, la nueva parte enseguida (no espera a que termine la anterior) ---
+            ctx = br.new_context(viewport={'width': 420, 'height': 860})
+            ctx.add_init_script("Object.defineProperty(Navigator.prototype,'deviceMemory',{get:()=>8})")
+            pg = ctx.new_page()
+            pg.request.get(f'{B}/control?lento=40')
+            pg.goto(f'{B}/ImageViewer/precarga?n=400')
+            cargar_sm(pg)
+            for _ in range(60):
+                time.sleep(1)
+                m = re.search(r'precarga: (\d+)/400', linea())
+                if m and int(m.group(1)) >= 20:
+                    break
+            t0 = time.time()
+            pg.evaluate('() => window.__serie(3, 100)')
+            l3 = ''
+            for _ in range(30):
+                time.sleep(0.5)
+                l3 = linea()
+                if re.search(r'precarga: 100/100 cortes en \d+ ms', l3):
+                    break
+            seg = time.time() - t0
+            chk(re.search(r'precarga: 100/100 cortes en \d+ ms', l3) and seg < 5,
+                f'cambio de serie a mitad de la precarga: la nueva queda en {seg:.1f} s → {l3}')
+            pg.request.get(f'{B}/control?lento=0')
+            ctx.close()
             br.close()
     finally:
         srv.terminate()
