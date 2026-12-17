@@ -18,7 +18,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 HERE = REPO
+KB = 300  # tamaño de cada corte que entrega el wado simulado
 STATE = {'picker': 'shown'}
+PNG_CABEZA = bytes.fromhex('89504e470d0a1a0a')
 
 VIEWER = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>IV</title>
 <style>body{margin:0;font:14px sans-serif;background:#000;color:#ddd}
@@ -32,6 +34,8 @@ VIEWER = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>IV</title>
 <script>
 var MODE='__MODE__';
 window.LOG=[];window.__dropped=null;var dragDesc=null;
+window.__aviso=function(botones,oculto){var m=document.createElement('div');m.className=oculto?'modal':'modal in';m.setAttribute('role','dialog');if(oculto)m.style.display='none';
+  m.innerHTML='<div class="modal-body">Aviso de prueba</div>';botones.forEach(function(t){var b=document.createElement('button');b.textContent=t;b.onclick=function(){LOG.push('clic '+t);m.remove()};m.appendChild(b)});document.body.appendChild(m);return m};
 var picker=document.getElementById('picker');
 var series=['Topograma','T.A.P._SC 3mm','T.A.P._ARTERIAL 3mm','T.A.P._CC 3mm','T.A.P._CC COR 3mm','Marcadores'];
 function render(){var row=document.getElementById('row');row.innerHTML='';series.forEach(function(s){
@@ -46,6 +50,9 @@ if(MODE==='late')setTimeout(render,4000);else render();
 if(MODE==='reshow')setTimeout(function(){LOG.push('synapse reabre selector');setPicker(true)},12000);
 document.addEventListener('dragstart',function(e){var c=e.target.closest('.SP_ThumbnailCell_L');dragDesc=c&&c.querySelector('.SP_DescriptionText').textContent},true);
 document.querySelector('.TileView_IV canvas').addEventListener('drop',function(){window.__dropped=dragDesc;LOG.push('drop '+dragDesc)});
+window.__mouse=0;window.__flecha=0;var tv=document.querySelector('.TileView_IV');
+tv.addEventListener('mousedown',function(){window.__mouse++},true);
+tv.addEventListener('keydown',function(e){if(e.key==='ArrowDown'||e.key==='ArrowUp')window.__flecha++},true);
 document.getElementById('laybtn').addEventListener('click',function(){
   if(document.getElementById('1x1'))return;var m=document.createElement('div');m.className='modal in';
   ['1x1','2x1','1x2','1x3'].forEach(function(id){var b=document.createElement('button');b.id=id;b.textContent=id;b.onclick=function(){LOG.push('layout '+id);window.__layout=id;m.remove()};m.appendChild(b)});
@@ -53,6 +60,23 @@ document.getElementById('laybtn').addEventListener('click',function(){
 window.fujifilm={synapse:{viewer:{ViewerHost:{instance:{executeActionByType:function(a){LOG.push('act '+a);
   if(a==='SeriesPickerToggle')setPicker(picker.style.display==='none');
   if(a==='Tile1up')window.__tile1=(window.__tile1||0)+1;return true}}}}}};
+</script></body></html>"""
+
+
+# Visor para la precarga: una serie con su modelo de cortes (getDicomCacheKey) y el visor pidiendo sus primeros cortes por
+# WADO; window.__serie(n, cortes) cambia a otra serie (otro modelo) y pide sus primeros cortes.
+PRECARGA = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>IV</title>
+<style>body{margin:0;background:#000}.TileView_IV{position:absolute;inset:0 0 120px 0;background:#111}</style></head><body>
+<div class="TileView_IV"><canvas width="300" height="300"></canvas></div>
+<script>
+var frame=null,LOG=[];
+function serie(n,cortes){var arr=[];for(var i=0;i<cortes;i++)(function(i){arr.push({isLoaded:false,getDicomCacheKey:function(){return '1.2.840.'+n+'.'+i}})})(i);
+  var fm={getImageDataArray:function(){return arr}},idx=0;
+  frame={getFrameModel:function(){return fm},getStartImageIndex:function(){return idx},setStartImageIndex:function(i){idx=i}};
+  for(var i=0;i<5;i++){var im=new Image();im.src='/ViewerService/api/wado?requestType=WADO&studyUID=1.2.3&seriesUID=9.'+n+'&objectUID=1.2.840.'+n+'.'+i+'&rows=512'}}
+window.__serie=serie;serie(1,__N__);
+window.fujifilm={synapse:{viewer:{MainViewModel:{getInstance:function(){return {getTileInFocus:function(){return {getParentFrame:function(){return frame}}}}}},
+  ViewerHost:{instance:{executeActionByType:function(a){LOG.push(a);return true}}}}}};
 </script></body></html>"""
 
 
@@ -77,6 +101,10 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
+        if u.path == '/ImageViewer/precarga':
+            return self._send(200, PRECARGA.replace('__N__', q.get('n', ['400'])[0]))
+        if u.path == '/ViewerService/api/wado':
+            return self._send(200, PNG_CABEZA + b'\0' * (KB * 1024), 'image/png')
         if u.path.startswith('/ImageViewer/'):
             return self._send(200, VIEWER.replace('__MODE__', STATE['picker']), pp='unload=(self)')
         if u.path == '/control':

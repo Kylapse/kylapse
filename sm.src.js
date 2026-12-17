@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.17.2';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.17.3';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -143,13 +143,23 @@ function viewerTools(){
   if(!panel.children.length){const h=D.createElement('div');h.className='h';h.textContent='No encontré series';panel.append(h)}
   showP()};
  const SAFE=/^(cerrar|aceptar|ok|close|entendido)$/i,RISKY=/^(cancelar|no|s[ií]|si|guardar|eliminar|borrar|descartar|reintentar|salir|cerrar sesi[oó]n|yes)$/i;
- const dlgRoot=b=>{let p=b.parentElement;for(let i=0;i<10&&p&&p!==D.body;i++,p=p.parentElement){const c=String(p.className||'')+' '+(p.getAttribute('role')||'');if(/modal|dialog|popup|messagebox|msgbox|alert|notif|toast|bootbox/i.test(c))return p}return null};
+ const DLG=/modal|dialog|popup|messagebox|msgbox|alert|notif|toast|bootbox/i;
+ const dlgRoot=b=>{let p=b.parentElement;for(let i=0;i<10&&p&&p!==D.body;i++,p=p.parentElement){const c=String(p.className||'')+' '+(p.getAttribute('role')||'');if(DLG.test(c))return p}return null};
  const closeDlgs=()=>{for(const b of D.querySelectorAll('button,input[type=button],a.btn,.btn')){if(!b.offsetParent||b.closest('#smv,#smvser,#smvpill,#sm'))continue;const t=(b.textContent||b.value||'').trim();if(!SAFE.test(t))continue;
    let r=dlgRoot(b);if(!r){let p=b.parentElement;for(let i=0;i<6&&p&&!/zoom/i.test(p.textContent);i++)p=p.parentElement;if(p&&/zoom/i.test(p.textContent))r=p}if(!r)continue;
    if([...r.querySelectorAll('button,input[type=button],a.btn,.btn')].some(x=>x!==b&&x.offsetParent&&RISKY.test((x.textContent||x.value||'').trim())))continue;
    const cb=[...r.querySelectorAll('input[type=checkbox]')].find(x=>!x.checked&&/no (volver a )?mostrar|don.t show/i.test((x.parentElement&&x.parentElement.textContent)||''));if(cb)cb.click();
    b.click()}};
- setInterval(closeDlgs,600);
+ // Se revisa cuando aparece un botón o cambia algo con cara de aviso (antes, cada 0,6 s se recorrían todos los botones,
+ // lo que obliga al navegador a recalcular la pantalla mientras se pasan cortes), y además cada 3 s por si un aviso
+ // aparece solo con CSS.
+ let tDlg=0;const revisarDlgs=()=>{if(!tDlg)tDlg=setTimeout(()=>{tDlg=0;try{closeDlgs()}catch(e){}},120)};
+ const esNuestro=n=>n.closest&&n.closest('#smv,#smvser,#smvpill,#sm'),BTN='button,input[type=button],a.btn,.btn';
+ try{new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(t.nodeType!==1||esNuestro(t))continue;
+   if(m.type=='childList'){for(const n of m.addedNodes)if(n.nodeType===1&&!esNuestro(n)&&(n.matches(BTN)||n.querySelector(BTN))){revisarDlgs();return}}
+   else if(DLG.test((t.getAttribute('class')||'')+' '+(t.getAttribute('role')||''))||t.matches(BTN)){revisarDlgs();return}}})
+  .observe(D.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']})}catch(e){}
+ closeDlgs();setInterval(closeDlgs,3000);
  const px=v=>Math.round(v*S)+'px';
  const st=D.createElement('style');st.textContent=`#smv{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(13,26,25,.95);border-top:2px solid #76D7B5;padding:${px(6)};display:flex;flex-direction:column;gap:${px(6)};font-family:Roboto,Arial,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #smv .r{display:flex;gap:${px(6)}}
@@ -171,19 +181,19 @@ function viewerTools(){
  let tool=null,tgt=null;const TOOLS={roi:['AnnEllipse','KeyE','e',69],rul:['AnnRuler','KeyR','r',82]};
  const setTool=k=>{const was=tool;tool=null;medB.classList.remove('on');medB.textContent='Medir ▾';if(was){act('DefaultCLM')}
   if(!k||was===k)return;const T=TOOLS[k];if(!act(T[0]))key(T[1],T[2],T[3]);tool=k;medB.classList.add('on');medB.textContent=(k=='roi'?'ROI':'Regla')+' ●'};
- const openMed=()=>pick('med',[['Elige, toca la imagen y arrastra el dedo. Queda encendido hasta que lo apagues.'],[(tool=='roi'?'● ':'')+'ROI',()=>setTool(tool=='roi'?null:'roi'),0,tool=='roi'?'#E9E4A6':0],[(tool=='rul'?'● ':'')+'Regla',()=>setTool(tool=='rul'?null:'rul'),0,tool=='rul'?'#E9E4A6':0],...(tool?[['Apagar',()=>setTool(null)]]:[])]);
+ const openMed=()=>pick('med',[['Elige, toca la imagen y arrastra el dedo. Queda encendido hasta que lo apagues; mientras, los cortes se cambian con ▲▼.'],[(tool=='roi'?'● ':'')+'ROI',()=>setTool(tool=='roi'?null:'roi'),0,tool=='roi'?'#E9E4A6':0],[(tool=='rul'?'● ':'')+'Regla',()=>setTool(tool=='rul'?null:'rul'),0,tool=='rul'?'#E9E4A6':0],...(tool?[['Apagar',()=>setTool(null)]]:[])]);
  const medB=mk('Medir ▾','p',openMed);
  let lp=null;const fire=(ty,t,el)=>{const x=t.clientX,y=t.clientY;if(ty=='mousedown'||!lp)lp={x,y};const o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:t.screenX==null?x:t.screenX,screenY:t.screenY==null?y:t.screenY,button:0,buttons:ty=='mouseup'||ty=='click'?0:1,detail:1,movementX:x-lp.x,movementY:y-lp.y};lp={x,y};(el||D.elementFromPoint(x,y)||D.body).dispatchEvent(new MouseEvent(ty,o))};
  const onTile=(x,y)=>{const el=D.elementFromPoint(x,y);return el&&!el.closest('#smv,#smvser,#smvpill')&&el.closest('.TileView_IV')?el:null};
  const delAt=(x,y,el)=>{try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}const was=tool;if(was)key('Escape','Escape',27);
   setTimeout(()=>{const p={clientX:x,clientY:y};fire('mousemove',p,el);fire('mousedown',p,el);fire('mouseup',p,el);fire('click',p,el);
    setTimeout(()=>{key('Delete','Delete',46);if(was)setTimeout(()=>act(TOOLS[was][0]),80)},80)},60)};
- // borde derecho: deslizar arriba/abajo cambia de corte
+ // borde derecho: deslizar arriba/abajo cambia de corte (con ROI o Regla encendida no: se mide en toda la imagen y los cortes van con ▲▼)
  let sc=null;
  const curFrame=()=>{try{const f=fujifilm.synapse.viewer.MainViewModel.getInstance().getTileInFocus().getParentFrame();const n=f.getFrameModel().getImageDataArray().length;return n>1?{f,n}:null}catch(e){return null}};
  const jump=()=>{sc.raf=0;if(!sc.fr)return;const per=Math.max(0.4,Math.min(2,innerHeight*0.7/sc.fr.n));const tgt=Math.max(0,Math.min(sc.fr.n-1,sc.i0+Math.round((sc.y-sc.y0)/per)));
   if(tgt!==sc.last){sc.last=tgt;const t0=pnow();try{sc.fr.f.setStartImageIndex(tgt,true)}catch(e){sc.fr=null}tm(T=>T.cut(t0))}};
- addEventListener('touchstart',e=>{if(e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
+ addEventListener('touchstart',e=>{if(tool||e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
   e.preventDefault();e.stopImmediatePropagation();const fr=curFrame();let i0=0;try{i0=fr?fr.f.getStartImageIndex():0}catch(x){}sc={y0:t.clientY,y:t.clientY,acc:0,fr,i0,last:i0,raf:0}},{capture:true,passive:false});
  addEventListener('touchmove',e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();const y=e.touches[0].clientY;
   if(sc.fr){sc.y=y;if(!sc.raf)sc.raf=requestAnimationFrame(jump);return}
@@ -194,12 +204,16 @@ function viewerTools(){
  // como «descargando» al deslizar. Se aprende la forma de la dirección de los pedidos que el visor ya hizo, se busca en los
  // cortes de la serie la propiedad cuyo valor es el parámetro que cambia entre cortes, y se bajan todos (4 a la vez, desde el
  // corte actual hacia afuera) a la memoria de esta pestaña; cuando el visor pide un corte ya bajado, recibe esa copia.
- // Nada se guarda en el teléfono: vive en memoria mientras el visor está abierto (tope 200 MB, sale lo más antiguo).
+ // Nada se guarda en el teléfono: vive en memoria mientras el visor está abierto. Tope según la memoria del teléfono
+ // (navigator.deviceMemory, en GB): 60 MB con 2 GB o menos, 120 MB con 4, 200 MB con 8. Al pasarlo salen primero los cortes
+ // de otras series (los usados hace más tiempo); si la serie actual sola no cabe, se deja de bajar y quedan los cortes más
+ // cercanos al actual, que son los primeros que se bajan (antes se botaban esos mismos para hacer espacio).
  // Chrome guarda solo 250 pedidos en performance (comprobado: después de 250 no anota más). El visor pide cientos de
  // cortes, y la precarga y el chequeo del examen leen los últimos: sin esto, desde la segunda o tercera serie la precarga
  // ya no encuentra pedidos nuevos. Se agranda y, si igual se llena, se vacía para que entren los nuevos.
  try{performance.setResourceTimingBufferSize(3000);performance.addEventListener('resourcetimingbufferfull',()=>{try{performance.clearResourceTimings()}catch(e){}})}catch(e){}
- const PRE={map:new Map(),bytes:0,ok:0,tot:0,t0:0,ms:0,hits:0,why:'esperando',fm:null,busy:false,done:false,param:'',vol:new Set()};
+ const MB=1048576,dmem=+navigator.deviceMemory||4,TOPE=(dmem>=8?200:dmem>=4?120:60)*MB;
+ const PRE={sid:0,map:new Map(),bytes:0,ok:0,tot:0,t0:0,ms:0,hits:0,why:'esperando',fm:null,busy:false,done:false,param:'',vol:new Set()};
  const WADO=/\/ViewerService\/api\/wado\?/i;
  const aUrl=u=>{try{return new URL(String(u),location.href)}catch(e){return null}};
  const clave=u=>{const x=aUrl(u);if(!x)return null;const p=new URLSearchParams(x.search);PRE.vol.forEach(k=>p.delete(k));p.sort();return x.pathname.toLowerCase()+'?'+p};
@@ -238,8 +252,10 @@ function viewerTools(){
   const vol=new Set();for(const k of new URLSearchParams(tpl.search).keys()){if(k===param)continue;const vals=[...new Set(mios.map(u=>u.searchParams.get(k)))];if(vals.length>1&&pareceAzar(vals))vol.add(k)}
   return {tpl,param,prop,vol};
  }
- const guardar=(k,url,n)=>{PRE.map.set(k,{url,n,t:Date.now()});PRE.bytes+=n;
-  if(PRE.bytes>200*1024*1024){const vs=[...PRE.map.entries()].sort((a,b)=>a[1].t-b[1].t);for(const [kk,e] of vs){if(PRE.bytes<=150*1024*1024)break;try{URL.revokeObjectURL(e.url)}catch(x){}PRE.map.delete(kk);PRE.bytes-=e.n}}};
+ const guardar=(k,url,n)=>{PRE.map.set(k,{url,n,t:Date.now(),s:PRE.sid});PRE.bytes+=n;if(PRE.bytes<=TOPE)return true;
+  const vs=[...PRE.map.entries()].filter(([,e])=>e.s!==PRE.sid).sort((a,b)=>a[1].t-b[1].t);
+  for(const [kk,e] of vs){if(PRE.bytes<=TOPE*0.8)break;try{URL.revokeObjectURL(e.url)}catch(x){}PRE.map.delete(kk);PRE.bytes-=e.n}
+  if(PRE.bytes<=TOPE)return true;try{URL.revokeObjectURL(url)}catch(x){}PRE.map.delete(k);PRE.bytes-=n;return false};
  // el visor recibe la copia en memoria; si lee .src de vuelta, ve la dirección que pidió
  try{const ds=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
   const cambiar=(img,v)=>{const s=String(v);if(WADO.test(s)){const e=PRE.map.get(clave(s));if(e){PRE.hits++;e.t=Date.now();img.__kylSrc=s;return e.url}}img.__kylSrc=null;return v};
@@ -249,15 +265,15 @@ function viewerTools(){
  async function precargar(){if(PRE.busy)return;const fr=curFrame();if(!fr)return;let fm,arr;try{fm=fr.f.getFrameModel();arr=fm.getImageDataArray()}catch(e){return}
   if(PRE.fm===fm&&PRE.done)return;
   const a=aprender(arr);if(a.why){PRE.why=a.why;return}
-  PRE.busy=true;PRE.fm=fm;PRE.done=false;PRE.param=a.param;PRE.vol=a.vol;PRE.why='';PRE.ok=0;PRE.t0=pnow();tm(T=>T.mark('precarga'));
+  if(PRE.fm!==fm)PRE.sid++;PRE.busy=true;PRE.fm=fm;PRE.done=false;PRE.param=a.param;PRE.vol=a.vol;PRE.why='';PRE.ok=0;PRE.t0=pnow();tm(T=>T.mark('precarga'));
   let i0=0;try{i0=fr.f.getStartImageIndex()}catch(e){}
   const orden=[];for(let s=0;orden.length<arr.length&&s<arr.length;s++){if(i0+s<arr.length)orden.push(i0+s);if(s&&i0-s>=0)orden.push(i0-s)}
   const cola=[];for(const i of orden){const d=arr[i];if(listo(d))continue;const v=a.prop(d);if(typeof v!='string'||!v)continue;
-   const u=new URL(a.tpl.href);u.searchParams.set(a.param,v);const k=clave(u.href);if(!PRE.map.has(k))cola.push([u.href,k])}
-  PRE.tot=cola.length;let corte=false;
-  const obrero=async()=>{while(cola.length&&!corte&&PRE.fm===fm){const [u,k]=cola.shift();
-   try{const r=await fetch(u,{credentials:'same-origin'});if(!r.ok){PRE.why='HTTP '+r.status;corte=true;break}const b=await r.blob();guardar(k,URL.createObjectURL(b),b.size);PRE.ok++}catch(e){PRE.why='red: '+String(e&&e.message||e).slice(0,40);corte=true}}};
-  try{await Promise.all([obrero(),obrero(),obrero(),obrero()])}finally{PRE.ms=Math.round(pnow()-PRE.t0);PRE.busy=false;PRE.done=!corte&&PRE.fm===fm;tm(T=>T.measure('precarga','precarga',PRE.ok+'/'+PRE.tot+' cortes'))}}
+   const u=new URL(a.tpl.href);u.searchParams.set(a.param,v);const k=clave(u.href);const e=PRE.map.get(k);if(e)e.s=PRE.sid;else cola.push([u.href,k])}
+  PRE.tot=cola.length;let corte=false,lleno=false;
+  const obrero=async()=>{while(cola.length&&!corte&&!lleno&&PRE.fm===fm){const [u,k]=cola.shift();
+   try{const r=await fetch(u,{credentials:'same-origin'});if(!r.ok){PRE.why='HTTP '+r.status;corte=true;break}const b=await r.blob();if(guardar(k,URL.createObjectURL(b),b.size))PRE.ok++;else if(!lleno){lleno=true;PRE.why='memoria: tope '+Math.round(TOPE/MB)+' MB, quedan los cortes más cercanos'}}catch(e){PRE.why='red: '+String(e&&e.message||e).slice(0,40);corte=true}}};
+  try{await Promise.all([obrero(),obrero(),obrero(),obrero()])}finally{PRE.ms=Math.round(pnow()-PRE.t0);PRE.busy=false;PRE.done=(lleno||!corte)&&PRE.fm===fm;tm(T=>T.measure('precarga','precarga',PRE.ok+'/'+PRE.tot+' cortes'))}}
  setInterval(()=>{precargar().catch(()=>{PRE.busy=false})},1500);
  // ¿El visor abrió el examen que se pidió? Pedido: el contexto que Kylapse dejó justo antes de abrir esta página. En pantalla:
  // el identificador de estudio que más se repite en los pedidos de cortes (la serie a la vista pide decenas). Solo se avisa
@@ -319,7 +335,7 @@ function viewerTools(){
    const fn=new Set();let p=x;for(let k=0;p&&k<4;k++,p=Object.getPrototypeOf(p))Object.getOwnPropertyNames(p).forEach(m=>{try{if(/load|cach|fetch|pixel|ready|status|request|decod|prog/i.test(m))fn.add(m+(typeof x[m]=='function'?'()':''))}catch(e){}});
    const lc=arr.filter(listo).length;
    o.push('carga: '+lc+'/'+arr.length+' cortes','métodos: '+([...fn].slice(0,30).join(' ')||'-'))}}catch(e){o.push('carga: '+String(e&&e.message||e).slice(0,80))}
-  o.push('precarga: '+PRE.ok+'/'+PRE.tot+' cortes'+(PRE.ms?' en '+PRE.ms+' ms':PRE.busy?' (bajando)':'')+' · '+Math.round(PRE.bytes/1048576)+' MB · usados '+PRE.hits+(PRE.param?' · clave '+PRE.param:'')+(PRE.why?' · '+PRE.why:''));
+  o.push('precarga: '+PRE.ok+'/'+PRE.tot+' cortes'+(PRE.ms?' en '+PRE.ms+' ms':PRE.busy?' (bajando)':'')+' · '+Math.round(PRE.bytes/MB)+' de '+Math.round(TOPE/MB)+' MB · usados '+PRE.hits+(PRE.param?' · clave '+PRE.param:'')+(PRE.why?' · '+PRE.why:''));
   try{const rs=performance.getEntriesByType('resource').filter(r=>/xmlhttprequest|fetch|img|other/.test(r.initiatorType)&&/view|image|pixel|frame|dicom|wado|render|tile/i.test(r.name));
    const ds=rs.map(r=>r.duration).sort((a,b)=>a-b),q=f=>ds.length?Math.round(ds[Math.min(ds.length-1,Math.floor(f*ds.length))]):0,kb=rs.reduce((t,r)=>t+(r.transferSize||0),0)/1024;
    o.push('pedidos de imagen: '+rs.length+' · mediana '+q(.5)+' ms · p95 '+q(.95)+' ms · '+Math.round(kb)+' KB');
