@@ -38,6 +38,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
 import java.io.ByteArrayInputStream;
@@ -109,6 +110,36 @@ public class MainActivity extends Activity {
         "document.addEventListener('keydown',function(e){if(e.key==='Enter')save()},true);" +
         "document.addEventListener('submit',save,true);})();";
     private volatile String pageHost = "";
+    /**
+     * Copia minificada de unloadBridge() de sm.src.js (npx terser con -c -m --keep-fnames). Va al inicio de cada página
+     * de Synapse, antes que sus scripts: si este WebView bloquea el evento unload (Chrome ya lo hace desde la versión 155),
+     * corre en pagehide los handlers con los que Synapse cierra el examen que deja. Si unload funciona, no hace nada.
+     */
+    private static final String UNLOAD_BRIDGE =
+        "(function unloadBridge(){const e=window,t=document;if(e.__KYL_UL)return e.__KYL_UL;const n={on:!1,temprano:\"l" +
+        "oading\"==t.readyState,jq:0,attr:0,ran:0,hecho:!1,err:\"\"};e.__KYL_UL=n;try{const e=t.permissionsPolicy||t.fe" +
+        "aturePolicy;n.on=!(!e||\"function\"!=typeof e.allowsFeature||e.allowsFeature(\"unload\"))}catch(e){}if(n.info=" +
+        "()=>{if(!n.on)return[\"unload: el navegador lo ejecuta (no hace falta el puente)\"];let e=[];try{e=n.firmas()}" +
+        "catch(e){}return[\"unload: bloqueado por el navegador · puente \"+(n.temprano?\"puesto mientras la página carg" +
+        "aba\":\"puesto después de cargar (recupera jQuery y los posteriores)\")+\" · \"+e.length+\" handler(s) de Syna" +
+        "pse\"+(n.err?\" · error: \"+n.err:\"\"),...e.slice(0,5).map(e=>\"  · \"+e)]},!n.on)return n;const r=new Set,a=" +
+        "EventTarget.prototype,o=a.addEventListener,l=a.removeEventListener,esU=(t,n)=>t===e&&\"unload\"==String(n).toL" +
+        "owerCase();a.addEventListener=function(e,t){return t&&esU(this,e)&&r.add(t),o.apply(this,arguments)},a.removeE" +
+        "ventListener=function(e,t){return t&&esU(this,e)&&r.delete(t),l.apply(this,arguments)};let c=null;try{const t=" +
+        "Object.getOwnPropertyDescriptor(e,\"onunload\");t&&t.configurable&&t.set&&Object.defineProperty(e,\"onunload\"" +
+        ",{configurable:!0,enumerable:t.enumerable,get:()=>c,set(n){c=\"function\"==typeof n?n:null;try{t.set.call(e,n)" +
+        "}catch(e){}}})}catch(e){}const jqH=()=>{try{const t=e.jQuery,n=t&&t._data&&t._data(e),a=n&&n.events&&n.events." +
+        "unload;return!a||!a.length||n.handle&&r.has(n.handle)?null:a}catch(e){return null}},firma=e=>{let t=\"\";try{c" +
+        "onst n=\"function\"==typeof e?e:e&&e.handleEvent;t=(n&&n.name?n.name+\": \":\"\")+Function.prototype.toString." +
+        "call(n).replace(/\\s+/g,\" \").slice(0,70)}catch(e){}return t.replace(/\\d{3,}/g,\"#\")};n.firmas=()=>{const t" +
+        "=[];let n=null;try{n=e.jQuery&&e.jQuery._data&&e.jQuery._data(e)}catch(e){}r.forEach(e=>{n&&e===n.handle?(n.ev" +
+        "ents&&n.events.unload||[]).forEach(e=>t.push(\"jQuery \"+firma(e.handler))):t.push(firma(e))});const a=jqH();r" +
+        "eturn a&&a.forEach(e=>t.push(\"jQuery \"+firma(e.handler))),c&&t.push(\"onunload \"+firma(c)),t};const run=()=" +
+        ">{if(n.hecho)return;n.hecho=!0;const t=new Event(\"unload\"),call=r=>{try{\"function\"==typeof r?r.call(e,t):r" +
+        ".handleEvent(t),n.ran++}catch(e){n.err=String(e&&e.message||e).slice(0,80)}};[...r].forEach(call);let a=!1;con" +
+        "st o=jqH();if(o){n.jq=o.length;try{e.jQuery(e).triggerHandler(\"unload\"),a=!0}catch(e){n.err=String(e&&e.mess" +
+        "age||e).slice(0,80)}}!a&&c&&(n.attr=1,call(c))};return n.run=run,o.call(e,\"pagehide\",run),o.call(e,\"pagesho" +
+        "w\",e=>{e.persisted&&n.hecho&&location.reload()}),n})();";
 
     private WebView web;
     private SharedPreferences prefs;
@@ -173,6 +204,10 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new CredBridge(), "KylCred");
         web.addJavascriptInterface(new AppBridge(), "KylApp");
+        try {
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+                WebViewCompat.addDocumentStartJavaScript(web, UNLOAD_BRIDGE, Collections.singleton("https://*.synapsetimed.cl"));
+        } catch (Throwable ignored) { }
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -358,6 +393,7 @@ public class MainActivity extends Activity {
                         || kl.equals("transfer-encoding") || kl.equals("connection")) continue;
                 rh.put(k, e.getValue().get(0));
             }
+            allowUnload(rh);
             InputStream is = code >= 400 ? c.getErrorStream() : c.getInputStream();
             if (is == null) is = new ByteArrayInputStream(new byte[0]);
             String reason = c.getResponseMessage();
@@ -366,6 +402,19 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * Pide que la página pueda usar el evento unload (lo mismo que hacía el parche de TIMED en los PC, pero solo para
+     * Synapse): Synapse cierra ahí el examen que deja y, sin eso, el visor siguiente puede abrir el anterior. Si Synapse
+     * ya manda Permissions-Policy, se agrega al final; si ya dice algo de unload, se respeta.
+     */
+    private static void allowUnload(Map<String, String> headers) {
+        String key = "Permissions-Policy";
+        for (String k : headers.keySet()) if (k.equalsIgnoreCase(key)) { key = k; break; }
+        String v = headers.get(key);
+        if (v == null || v.trim().isEmpty()) headers.put(key, "unload=(self)");
+        else if (!v.toLowerCase().contains("unload")) headers.put(key, v + ", unload=(self)");
     }
 
     private static String jsString(String v) {

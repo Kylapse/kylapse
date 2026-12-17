@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.13.6';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.17.1';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -16,6 +16,40 @@ function timing(){if(window.__KYL_T)return window.__KYL_T;
    if(cuts.length){const s=[...cuts].sort((a,b)=>a-b),q=p=>Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]);r.push('cortes ('+s.length+'): mediana '+q(.5)+' ms · p95 '+q(.95)+' ms · máx '+Math.round(s[s.length-1])+' ms')}return r},
   show:()=>{const r=T.rows();try{console.info('[kylapse] tiempos\n'+r.join('\n'))}catch(_){}return r}};
  return window.__KYL_T=T}
+// Desde Chrome 155 (oct. 2026) el navegador ya no ejecuta los handlers de «unload» salvo que el sitio lo pida (eso es lo
+// que reactivaba el parche de TIMED, la política ForcePermissionPolicyUnloadDefaultEnabled). Synapse limpia ahí el examen
+// que deja; sin esa limpieza, el visor siguiente puede abrir el examen anterior. Si el navegador bloquea «unload», este
+// puente corre esos handlers en «pagehide», que sí se dispara al navegar, recargar o cerrar. Si «unload» funciona (WebView,
+// PC con el parche) no hace nada. Instalado antes que Synapse los recupera todos; instalado tarde, los de jQuery y los que
+// se registren después. Debe bastarse a sí misma: se copia como texto a la pestaña del visor y la app la pone al inicio.
+function unloadBridge(){const W=window,D=document;if(W.__KYL_UL)return W.__KYL_UL;
+ const st={on:false,temprano:D.readyState=='loading',jq:0,attr:0,ran:0,hecho:false,err:''};W.__KYL_UL=st;
+ try{const p=D.permissionsPolicy||D.featurePolicy;st.on=!!(p&&typeof p.allowsFeature=='function'&&!p.allowsFeature('unload'))}catch(e){}
+ // líneas para los paneles de tiempos (como método: terser cambia los nombres de las funciones sueltas)
+ st.info=()=>{if(!st.on)return ['unload: el navegador lo ejecuta (no hace falta el puente)'];let f=[];try{f=st.firmas()}catch(e){}
+  return ['unload: bloqueado por el navegador · puente '+(st.temprano?'puesto mientras la página cargaba':'puesto después de cargar (recupera jQuery y los posteriores)')+' · '+f.length+' handler(s) de Synapse'+(st.err?' · error: '+st.err:''),...f.slice(0,5).map(x=>'  · '+x)]};
+ if(!st.on)return st;
+ const fns=new Set(),ET=EventTarget.prototype,add=ET.addEventListener,rem=ET.removeEventListener,esU=(t,ty)=>t===W&&String(ty).toLowerCase()=='unload';
+ ET.addEventListener=function(ty,f){if(f&&esU(this,ty))fns.add(f);return add.apply(this,arguments)};
+ ET.removeEventListener=function(ty,f){if(f&&esU(this,ty))fns.delete(f);return rem.apply(this,arguments)};
+ // window.onunload = f: con «unload» bloqueado el navegador lo descarta; se guarda aquí (solo si se alcanza a enganchar antes)
+ let attr=null;try{const d=Object.getOwnPropertyDescriptor(W,'onunload');if(d&&d.configurable&&d.set)Object.defineProperty(W,'onunload',{configurable:true,enumerable:d.enumerable,get(){return attr},set(v){attr=typeof v=='function'?v:null;try{d.set.call(W,v)}catch(e){}}})}catch(e){}
+ const jqH=()=>{try{const J=W.jQuery,d=J&&J._data&&J._data(W),h=d&&d.events&&d.events.unload;return h&&h.length&&!(d.handle&&fns.has(d.handle))?h:null}catch(e){return null}};
+ const firma=f=>{let s='';try{const g=typeof f=='function'?f:f&&f.handleEvent;s=(g&&g.name?g.name+': ':'')+Function.prototype.toString.call(g).replace(/\s+/g,' ').slice(0,70)}catch(e){}return s.replace(/\d{3,}/g,'#')};
+ st.firmas=()=>{const o=[];let jd=null;try{jd=W.jQuery&&W.jQuery._data&&W.jQuery._data(W)}catch(e){}
+  fns.forEach(f=>{if(jd&&f===jd.handle)((jd.events&&jd.events.unload)||[]).forEach(x=>o.push('jQuery '+firma(x.handler)));else o.push(firma(f))});
+  const h=jqH();if(h)h.forEach(x=>o.push('jQuery '+firma(x.handler)));if(attr)o.push('onunload '+firma(attr));return o};
+ const run=()=>{if(st.hecho)return;st.hecho=true;const ev=new Event('unload');
+  const call=f=>{try{typeof f=='function'?f.call(W,ev):f.handleEvent(ev);st.ran++}catch(x){st.err=String(x&&x.message||x).slice(0,80)}};
+  [...fns].forEach(call);
+  // jQuery guarda sus handlers aunque el navegador haya ignorado su addEventListener('unload'); triggerHandler los corre (y también onunload)
+  let viaJq=false;const h=jqH();if(h){st.jq=h.length;try{W.jQuery(W).triggerHandler('unload');viaJq=true}catch(x){st.err=String(x&&x.message||x).slice(0,80)}}
+  if(!viaJq&&attr){st.attr=1;call(attr)}};
+ st.run=run;
+ add.call(W,'pagehide',run);
+ // si la página vuelve desde la caché atrás/adelante ya «descargada», se recarga para que Synapse parta limpio
+ add.call(W,'pageshow',e=>{if(e.persisted&&st.hecho)location.reload()});
+ return st}
 function viewerTools(){
  if(window.__SMV){window.__SMV.show();return}
  const T=window.__KYL_T,tm=f=>{try{if(T)f(T)}catch(e){}},pnow=()=>window.performance&&performance.now?performance.now():Date.now();
@@ -68,8 +102,10 @@ function viewerTools(){
    if(!items.length)KEYS.forEach(([n,c,k,kc])=>items.push([n,()=>key(c,k,kc)]));
    items.unshift(['Toca primero la imagen que quieres cambiar']);items.push(['Inicial',()=>{if(!(api&&act('Revert')))key('Numpad9','9',105)}]);pick('win',items)};
   const goStudy=it=>{try{if(window.opener&&!window.opener.closed&&window.opener.__SMopen){window.opener.__SMopen(it);return}}catch(e){}
-   if(typeof studyCtx!='function'){pick('exa',[['No pude cambiar de examen desde aquí. Vuelve a la lista de Kylapse.']]);return}
-   studyCtx(it).then(()=>{location.href='/ImageViewer/layout'})};
+   // en la pestaña del visor (marcador) studyCtx llega como window.__KYL_SC: sm.js minificado le cambia el nombre
+   const sc=window.__KYL_SC||(typeof studyCtx=='function'?studyCtx:null);
+   if(!sc){pick('exa',[['No pude cambiar de examen desde aquí. Vuelve a la lista de Kylapse.']]);return}
+   sc(it).then(()=>{location.href='/ImageViewer/layout'})};
   const openExams=()=>{let l=null;try{l=JSON.parse(localStorage.getItem('kyl_list')||'null')}catch(e){}
    if(!l||!l.items||!l.items.length){pick('exa',[['No tengo la lista de exámenes de este paciente. Ábrelo desde la búsqueda de Kylapse.']]);return}
    pick('exa',[[(l.name||'Paciente')+' · '+l.items.length+' examen(es) con imágenes'],...l.items.map(it=>[(it.instanceEUID==l.cur?'● ':'')+it.fecha+' · '+(it.procedureModality||'')+' · '+(it.procedureDescription||'')+' ('+it.studyImageCount+')',()=>{if(it.instanceEUID!=l.cur)goStudy(it)},0,it.instanceEUID==l.cur?'#E9E4A6':0])])};
@@ -200,6 +236,30 @@ function viewerTools(){
    try{const r=await fetch(u,{credentials:'same-origin'});if(!r.ok){PRE.why='HTTP '+r.status;corte=true;break}const b=await r.blob();guardar(k,URL.createObjectURL(b),b.size);PRE.ok++}catch(e){PRE.why='red: '+String(e&&e.message||e).slice(0,40);corte=true}}};
   try{await Promise.all([obrero(),obrero(),obrero(),obrero()])}finally{PRE.ms=Math.round(pnow()-PRE.t0);PRE.busy=false;PRE.done=!corte&&PRE.fm===fm;tm(T=>T.measure('precarga','precarga',PRE.ok+'/'+PRE.tot+' cortes'))}}
  setInterval(()=>{precargar().catch(()=>{PRE.busy=false})},1500);
+ // ¿El visor abrió el examen que se pidió? Pedido: el contexto que Kylapse dejó justo antes de abrir esta página. En pantalla:
+ // el identificador de estudio que más se repite en los pedidos de cortes (la serie a la vista pide decenas). Solo se avisa
+ // con evidencia clara de otro examen; si los pedidos no traen el estudio, no se dice nada.
+ const EST={pedido:null,visto:null,ok:null};
+ try{const kc=JSON.parse(localStorage.getItem('kyl_ctx')||'null'),t0=performance.timeOrigin||0;
+  if(kc&&kc.kv&&kc.t<=t0+3000&&t0-kc.t<120e3){const kv=kc.kv,j=k=>{try{return JSON.parse(kv[k])||{}}catch(e){return {}}};
+   // lo necesario para volver a pedirlo con studyCtx aunque no esté en la lista guardada (p. ej. si vino por N.º de acceso)
+   EST.pedido={iu:String(j('currentStudyUuid').studyInstanceId||'').trim(),su:String(kv.currentStudyUid||'').trim(),
+    r:{instanceEUID:j('currentStudyUuid').studyInstanceId,studyUID:kv.currentStudyUid,patientUUID:j('currentPatientUuid').patientUuid,dataSource:kv.CurrentDataSource,procedureModality:j('currentStudyData').modality,risStudyEUID:kv.accessionNumber}}}}catch(e){}
+ const SK=/^study(instance)?(uid|iuid|id)$/i;
+ const estudioVisto=()=>{const n=new Map();try{performance.getEntriesByType('resource').forEach(r=>{if(!WADO.test(r.name))return;const u=aUrl(r.name);if(!u)return;for(const [k,v] of u.searchParams)if(SK.test(k)&&v){n.set(v.trim(),(n.get(v.trim())||0)+1);break}})}catch(e){}
+  let v=null,c=0;n.forEach((x,k)=>{if(x>c){c=x;v=k}});return v?{v,n:c,distintos:n.size}:null};
+ const corto=v=>v?'…'+String(v).slice(-6):'-',ulInfo=()=>{const u=window.__KYL_UL;return u&&u.info?u.info():['unload: sin puente']};
+ const estInfo=()=>{if(!EST.pedido)return 'estudio: sin pedido reciente de Kylapse';const e=EST.visto||estudioVisto();
+  return 'estudio: pedido '+corto(EST.pedido.iu)+(e?' · en pantalla '+corto(e.v)+' ('+e.n+' cortes) · '+((e.v==EST.pedido.iu||e.v==EST.pedido.su)?'coincide':'NO coincide'):' · los pedidos de cortes no traen el estudio')};
+ const reabrir=()=>{const p=EST.pedido;let it=null;try{const l=JSON.parse(localStorage.getItem('kyl_list')||'null');it=l&&l.items&&l.items.find(x=>x.instanceEUID==p.iu)}catch(e){}
+  try{sessionStorage.setItem('kyl_reab',p.iu)}catch(e){}goStudy(it||p.r)};
+ (async()=>{if(!EST.pedido||!EST.pedido.iu)return;const p=EST.pedido;
+  for(let i=0;i<600&&![...D.querySelectorAll('.TileView_IV')].some(vis);i++)await new Promise(r=>setTimeout(r,100));
+  for(const s of [5,10,20]){await new Promise(r=>setTimeout(r,s*1000));const e=estudioVisto();if(!e||e.n<3)continue;EST.visto=e;EST.ok=e.v==p.iu||e.v==p.su;
+   tm(T=>T.measure('visor: examen '+(EST.ok?'correcto':'distinto del pedido')));if(EST.ok){try{sessionStorage.removeItem('kyl_reab')}catch(x){}return}
+   let otra=false;try{otra=sessionStorage.getItem('kyl_reab')==p.iu}catch(x){}
+   pick('estudio',otra?[['Synapse vuelve a mostrar un examen distinto del que elegiste.'],['Vuelve a la lista y ábrelo de nuevo. Si se repite, manda una captura de esto a Alberto.'],...ulInfo().map(t=>[t]),['Cerrar',()=>{}]]
+    :[['El visor abrió un examen distinto del que elegiste (Synapse no alcanzó a cerrar el anterior).'],['Abrir el que elegí',reabrir],['Seguir con este',()=>{}]]);return}})();
  // ROI / Regla: el dedo dibuja; mantener apretado sin mover borra la medida
  let pend=null,lpT=0;
  addEventListener('touchstart',e=>{if(!tool||e.touches.length!=1)return;const t=e.touches[0],el=onTile(t.clientX,t.clientY);if(!el)return;
@@ -243,7 +303,7 @@ function viewerTools(){
    [...new Set(rs.slice(-40).map(r=>r.initiatorType+' '+tap(r.name)))].slice(-4).forEach(u=>o.push('forma: '+u))}catch(e){}
   try{const V=fujifilm.synapse.viewer,ks=[];for(const nm of Object.keys(V))if(/action/i.test(nm)&&V[nm]&&typeof V[nm]=='object')Object.keys(V[nm]).forEach(k=>{if(/load|cine|cach|fetch|prel|stack/i.test(k))ks.push(k)});o.push('acciones: '+(ks.slice(0,20).join(' ')||'-'))}catch(e){}
   return o};
- const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),...carga().map(t=>[t]),['Cerrar',()=>{}]]);
+ const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),...carga().map(t=>[t]),[estInfo()],...ulInfo().map(t=>[t]),['Cerrar',()=>{}]]);
  let nTap=0,tTap=0;const ejeTap=()=>{const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap>=5){nTap=0;showTimes();return}openAxis()};
  (async()=>{for(let i=0;i<900;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)){tm(T=>T.measure('visor: primer cuadro'));return}await new Promise(r=>setTimeout(r,100))}})();
  // al abrir: una sola imagen y, si hay, la serie venosa axial
@@ -268,11 +328,13 @@ function viewerTools(){
    const c=D.createElement('canvas');const gl=(c.getContext('webgl2')?'gl2':c.getContext('webgl')?'gl1':'sin webgl');
    const rs=performance.getEntriesByType('resource');const bad=rs.filter(r=>r.responseStatus>=400).map(r=>r.responseStatus+' '+r.name.split('?')[0].split('/').slice(-2).join('/'));
    const ctx=Object.keys(localStorage).filter(k=>/currentStudyUid|currentPatientUuid|currentStudyData/i.test(k)).length;
-   return ['api:'+api,'mvm:'+mvm,'el:'+D.getElementsByTagName('*').length,'cv:'+D.querySelectorAll('canvas').length,'tiles:'+D.querySelectorAll('.TileView_IV').length,gl,'ctx:'+ctx,'res:'+rs.length,'fallas:'+(bad.slice(-5).join(', ')||'0'),'sust:'+subs,'err:'+(errs.slice(-4).map(x=>x.slice(0,360)).join(' / ')||'0'),innerWidth+'x'+innerHeight,/Mobile/.test(navigator.userAgent)?'movil':'escritorio'].join(' | ')};
+   const ul=window.__KYL_UL;
+   return ['api:'+api,'mvm:'+mvm,'ul:'+(ul?(ul.on?'puente'+(ul.temprano?'0':'1'):'ok'):'-'),'el:'+D.getElementsByTagName('*').length,'cv:'+D.querySelectorAll('canvas').length,'tiles:'+D.querySelectorAll('.TileView_IV').length,gl,'ctx:'+ctx,'res:'+rs.length,'fallas:'+(bad.slice(-5).join(', ')||'0'),'sust:'+subs,'err:'+(errs.slice(-4).map(x=>x.slice(0,360)).join(' / ')||'0'),innerWidth+'x'+innerHeight,/Mobile/.test(navigator.userAgent)?'movil':'escritorio'].join(' | ')};
   setTimeout(()=>{if([...D.querySelectorAll('.TileView_IV')].some(vis)){try{sessionStorage.removeItem('kyl_rl')}catch(x){}return}const mob=/Mobile/.test(navigator.userAgent);
    pick('diag',[['El visor no cargó imágenes.'+(mob?' Synapse ve este navegador como celular: en Chrome activa "Sitio de escritorio" (menú ⋮) y vuelve a abrir el examen.':' Mándale una captura de esto a Alberto.')],['Si estás con datos móviles, el visor de Synapse pesa varios MB y puede cortarse: prueba con WiFi o toca Reintentar.'],['Datos: '+diag()],['Reintentar',()=>{try{sessionStorage.removeItem('kyl_rl')}catch(x){}location.reload()}],['Cerrar',()=>{}]])},25000);
 }
 const T=timing();
+unloadBridge();
 if(/^\/ImageViewer\//i.test(location.pathname)){viewerTools();return}
 if(window.__SM){window.__SM.open();return}
 const USER=(window.SynapseSignOn&&SynapseSignOn.Session&&SynapseSignOn.Session.UserName)||'BECADO3',ID=encodeURIComponent('/Synapse/All Studies');
@@ -373,7 +435,7 @@ let rows=[],modSel='Todas';
 // tiempos ocultos: cinco toques rápidos en KYLAPSE
 let nTap=0,tTap=0;
 function brandTap(){const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap<5)return;nTap=0;
- const box=$('div',{class:'tm'},$('b',{},'Tiempos (solo en este teléfono, no se envían)'),...T.show().map(t=>$('div',{},t)),$('button',{class:'upd',style:'margin-top:8px',on:{click:()=>box.remove()}},'Cerrar'));root.append(box)}
+ const box=$('div',{class:'tm'},$('b',{},'Tiempos (solo en este teléfono, no se envían)'),...T.show().map(t=>$('div',{},t)),...((window.__KYL_UL&&window.__KYL_UL.info)?window.__KYL_UL.info():['unload: sin puente']).map(t=>$('div',{},t)),$('button',{class:'upd',style:'margin-top:8px',on:{click:()=>box.remove()}},'Cerrar'));root.append(box)}
 const inp=$('input',{type:'text',inputmode:'text',autocomplete:'off',autocapitalize:'words',spellcheck:'false',placeholder:'RUT o Apellidos, Nombre'});
 const goBtn=$('button',{class:'go'},'Buscar');
 const chips=$('div',{class:'chips'});
@@ -467,8 +529,13 @@ function openImgs(r,btn){
  if(allRows.some(x=>x.instanceEUID==r.instanceEUID))saveList(r);
  studyCtx(r).then(()=>{T.measure('abrir: contexto del estudio','abrir');
   if(window.__KYL_APP){location.href='/ImageViewer/layout';return}
-  w.location.href='/ImageViewer/layout';
-  const code='('+timing+')();window.__KYL_VER='+JSON.stringify(VERSION)+';var studyCtx='+studyCtx+';('+viewerTools+')()';let k=0;
+  const d0=w.document;w.location.href='/ImageViewer/layout';
+  // El puente de «unload» va apenas aparece el documento nuevo del visor (antes que Synapse registre sus handlers, si se
+  // alcanza); el resto de Kylapse, cuando ya hay imagen. Con la pestaña de la lista en segundo plano Chrome espacia esto a 1 s.
+  const ub='('+unloadBridge+')()',tu=Date.now();
+  const iu=setInterval(()=>{try{if(w.closed||Date.now()-tu>60e3){clearInterval(iu);return}const d=w.document;if(d===d0||w.location.pathname.indexOf('/ImageViewer/')!=0)return;
+   if(!w.__KYL_UL){if(!d.documentElement)return;const s=d.createElement('script');s.textContent=ub;(d.head||d.documentElement).append(s);s.remove()}clearInterval(iu)}catch(e){}},40);
+  const code='('+timing+')();window.__KYL_VER='+JSON.stringify(VERSION)+';('+unloadBridge+')();window.__KYL_SC='+studyCtx+';('+viewerTools+')()';let k=0;
   const iv=setInterval(()=>{k++;try{if(w.closed||k>240){clearInterval(iv);return}const d=w.document;if(d.body&&d.querySelector('.TileView_IV')&&!w.__SMV&&w.location.pathname.indexOf('/ImageViewer/')==0){const s=d.createElement('script');s.textContent=code;d.body.append(s);s.remove();clearInterval(iv)}}catch(e){}},500);
  });
 }
