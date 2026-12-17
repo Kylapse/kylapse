@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.17.1';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.17.2';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -50,11 +50,30 @@ function unloadBridge(){const W=window,D=document;if(W.__KYL_UL)return W.__KYL_U
  // si la página vuelve desde la caché atrás/adelante ya «descargada», se recarga para que Synapse parta limpio
  add.call(W,'pageshow',e=>{if(e.persisted&&st.hecho)location.reload()});
  return st}
+// Qué hace Synapse al salir de una página (pagehide/unload): nombres de las claves que guarda o borra y rutas que llama,
+// sin valores. Quedan las 3 últimas salidas en sessionStorage y las muestra el panel de tiempos de la página siguiente:
+// sirve para ver qué recuerda Synapse de un visor al siguiente. Debe bastarse a sí misma (se copia a la pestaña del visor).
+function salidaSynapse(){const W=window;if(W.__KYL_SAL)return W.__KYL_SAL;let on=false,cur=null;
+ const K='kyl_sal',ss=W.sessionStorage,S=Storage.prototype,si=S.setItem,gi=S.getItem;
+ const leer=()=>{try{return JSON.parse(gi.call(ss,K)||'[]')}catch(e){return []}};
+ const put=x=>{if(!on||!cur||cur.log.length>=14)return;cur.log.push(x);try{const h=leer().filter(e=>e.t!==cur.t);h.push(cur);si.call(ss,K,JSON.stringify(h.slice(-3)))}catch(e){}};
+ const ruta=u=>{try{return new URL(String(u&&u.url||u),location.href).pathname.replace(/[0-9a-f-]{16,}|\d{4,}/gi,'#')}catch(e){return '?'}};
+ const cual=t=>t===ss?'s':'l';
+ try{const ri=S.removeItem,cl=S.clear;
+  S.setItem=function(k){if(k!==K)put(cual(this)+' guarda '+k);return si.apply(this,arguments)};
+  S.removeItem=function(k){put(cual(this)+' borra '+k);return ri.apply(this,arguments)};
+  S.clear=function(){put(cual(this)+' borra todo');return cl.apply(this,arguments)}}catch(e){}
+ try{const sb=navigator.sendBeacon;if(sb)navigator.sendBeacon=function(u){put('beacon '+ruta(u));return sb.apply(this,arguments)}}catch(e){}
+ try{const f=W.fetch;if(f)W.fetch=function(u,o){put('fetch '+((o&&o.method)||'GET')+' '+ruta(u));return f.apply(this,arguments)}}catch(e){}
+ try{const op=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){put('xhr '+m+' '+ruta(u));return op.apply(this,arguments)}}catch(e){}
+ addEventListener('pagehide',()=>{on=true;cur={t:Date.now(),de:location.pathname.split('/')[1]||'?',log:[]};put('salida')},true);
+ return W.__KYL_SAL={lineas:()=>{const h=leer();if(!h.length)return ['al salir: sin registro todavía (aparece desde la segunda página)'];
+  return h.slice().reverse().map(e=>'al salir de '+e.de+' (hace '+Math.round((Date.now()-e.t)/1000)+' s): '+(e.log.filter(x=>x!='salida').join(' · ')||'no guardó ni llamó nada'))}}}
 function viewerTools(){
  if(window.__SMV){window.__SMV.show();return}
  const T=window.__KYL_T,tm=f=>{try{if(T)f(T)}catch(e){}},pnow=()=>window.performance&&performance.now?performance.now():Date.now();
  const D=document,S=Math.max(1,Math.min(3,innerWidth/((screen&&screen.width)||innerWidth)));
- let tile=null;const errs=[];
+ let tile=null;const errs=[];const _ep=errs.push;errs.push=function(){const r=_ep.apply(errs,arguments);if(errs.length>40)errs.splice(0,errs.length-40);return r};
  addEventListener('error',e=>{const t=e.target,u=t&&t!==window&&String(t.src||'');if(u&&/\/ImageViewer\/[^?]*\.js/i.test(u)){let n=0;try{n=+sessionStorage.getItem('kyl_rl')||0}catch(x){}
   if(n<3){try{sessionStorage.setItem('kyl_rl',n+1)}catch(x){}setTimeout(()=>{try{panel.replaceChildren();const h=D.createElement('div');h.className='h';h.textContent='Se cortó la descarga del visor. Reintentando ('+(n+1)+'/3)…';panel.append(h);panel.style.display='flex'}catch(x){}setTimeout(()=>location.reload(),1200)},300)}}},true);
  addEventListener('error',e=>{const t=e.target;errs.push(t&&t!==window&&(t.src||t.href)?'recurso '+String(t.src||t.href).split('?')[0].split('/').slice(-2).join('/'):(e.message||'')+' '+String(e.filename||'').split('?')[0].split('/').pop()+':'+e.lineno+(e.error&&e.error.stack?' ['+fr(e.error.stack)+']':''))},true);
@@ -111,7 +130,7 @@ function viewerTools(){
    pick('exa',[[(l.name||'Paciente')+' · '+l.items.length+' examen(es) con imágenes'],...l.items.map(it=>[(it.instanceEUID==l.cur?'● ':'')+it.fecha+' · '+(it.procedureModality||'')+' · '+(it.procedureDescription||'')+' ('+it.studyImageCount+')',()=>{if(it.instanceEUID!=l.cur)goStudy(it)},0,it.instanceEUID==l.cur?'#E9E4A6':0])])};
   const openAxis=()=>pick('eje',[['Toca primero la imagen que quieres cambiar'],['Axial',()=>plane('Axial')],['Sagital',()=>plane('Sagittal')],['Coronal',()=>plane('Coronal')]]);
   const pickerShown=()=>[...D.querySelectorAll('.SP_ThumbnailCell_L')].some(c=>c.offsetParent);let pickTemp=false;
-  const showPicker=async()=>{if(pickerShown())return false;act('SeriesPickerToggle');for(let i=0;i<10&&!pickerShown();i++)await new Promise(r=>setTimeout(r,150));return true};
+  const showPicker=async()=>{if(pickerShown())return false;act('SeriesPickerToggle');for(let i=0;i<20&&!pickerShown();i++)await new Promise(r=>setTimeout(r,150));return true};
   const hidePicker=()=>{if(pickerShown())act('SeriesPickerToggle')};
   const openSeries=async()=>{if(panel.style.display=='flex'&&panel.dataset.k=='ser'){hideP();if(pickTemp){pickTemp=false;hidePicker()}return}panel.dataset.k='ser';
   if(await showPicker())pickTemp=true;
@@ -176,6 +195,10 @@ function viewerTools(){
  // cortes de la serie la propiedad cuyo valor es el parámetro que cambia entre cortes, y se bajan todos (4 a la vez, desde el
  // corte actual hacia afuera) a la memoria de esta pestaña; cuando el visor pide un corte ya bajado, recibe esa copia.
  // Nada se guarda en el teléfono: vive en memoria mientras el visor está abierto (tope 200 MB, sale lo más antiguo).
+ // Chrome guarda solo 250 pedidos en performance (comprobado: después de 250 no anota más). El visor pide cientos de
+ // cortes, y la precarga y el chequeo del examen leen los últimos: sin esto, desde la segunda o tercera serie la precarga
+ // ya no encuentra pedidos nuevos. Se agranda y, si igual se llena, se vacía para que entren los nuevos.
+ try{performance.setResourceTimingBufferSize(3000);performance.addEventListener('resourcetimingbufferfull',()=>{try{performance.clearResourceTimings()}catch(e){}})}catch(e){}
  const PRE={map:new Map(),bytes:0,ok:0,tot:0,t0:0,ms:0,hits:0,why:'esperando',fm:null,busy:false,done:false,param:'',vol:new Set()};
  const WADO=/\/ViewerService\/api\/wado\?/i;
  const aUrl=u=>{try{return new URL(String(u),location.href)}catch(e){return null}};
@@ -248,7 +271,7 @@ function viewerTools(){
  const SK=/^study(instance)?(uid|iuid|id)$/i;
  const estudioVisto=()=>{const n=new Map();try{performance.getEntriesByType('resource').forEach(r=>{if(!WADO.test(r.name))return;const u=aUrl(r.name);if(!u)return;for(const [k,v] of u.searchParams)if(SK.test(k)&&v){n.set(v.trim(),(n.get(v.trim())||0)+1);break}})}catch(e){}
   let v=null,c=0;n.forEach((x,k)=>{if(x>c){c=x;v=k}});return v?{v,n:c,distintos:n.size}:null};
- const corto=v=>v?'…'+String(v).slice(-6):'-',ulInfo=()=>{const u=window.__KYL_UL;return u&&u.info?u.info():['unload: sin puente']};
+ const corto=v=>v?'…'+String(v).slice(-6):'-',ulInfo=()=>{const u=window.__KYL_UL;return u&&u.info?u.info():['unload: sin puente']},salInfo=()=>{const x=window.__KYL_SAL;return x&&x.lineas?x.lineas():[]};
  const estInfo=()=>{if(!EST.pedido)return 'estudio: sin pedido reciente de Kylapse';const e=EST.visto||estudioVisto();
   return 'estudio: pedido '+corto(EST.pedido.iu)+(e?' · en pantalla '+corto(e.v)+' ('+e.n+' cortes) · '+((e.v==EST.pedido.iu||e.v==EST.pedido.su)?'coincide':'NO coincide'):' · los pedidos de cortes no traen el estudio')};
  const reabrir=()=>{const p=EST.pedido;let it=null;try{const l=JSON.parse(localStorage.getItem('kyl_list')||'null');it=l&&l.items&&l.items.find(x=>x.instanceEUID==p.iu)}catch(e){}
@@ -303,21 +326,43 @@ function viewerTools(){
    [...new Set(rs.slice(-40).map(r=>r.initiatorType+' '+tap(r.name)))].slice(-4).forEach(u=>o.push('forma: '+u))}catch(e){}
   try{const V=fujifilm.synapse.viewer,ks=[];for(const nm of Object.keys(V))if(/action/i.test(nm)&&V[nm]&&typeof V[nm]=='object')Object.keys(V[nm]).forEach(k=>{if(/load|cine|cach|fetch|prel|stack/i.test(k))ks.push(k)});o.push('acciones: '+(ks.slice(0,20).join(' ')||'-'))}catch(e){}
   return o};
- const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),...carga().map(t=>[t]),[estInfo()],...ulInfo().map(t=>[t]),['Cerrar',()=>{}]]);
+ const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),...carga().map(t=>[t]),[estInfo()],['inicio: '+(INI.pasos.join(' → ')||'-')],...ulInfo().map(t=>[t]),...salInfo().map(t=>[t]),['Cerrar',()=>{}]]);
  let nTap=0,tTap=0;const ejeTap=()=>{const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap>=5){nTap=0;showTimes();return}openAxis()};
  (async()=>{for(let i=0;i<900;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)){tm(T=>T.measure('visor: primer cuadro'));return}await new Promise(r=>setTimeout(r,100))}})();
- // al abrir: una sola imagen y, si hay, la serie venosa axial
- (async()=>{for(let i=0;i<60;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)&&D.querySelector('.SP_ThumbnailCell_L [draggable=true]'))break;await new Promise(r=>setTimeout(r,500))}
-  if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;tm(T=>T.measure('visor: cuadro y series'));setTimeout(hidePicker,9000);await new Promise(r=>setTimeout(r,800));try{await layout('1x1')}catch(e){}await new Promise(r=>setTimeout(r,500));act('Tile1up');
-  const cells=[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.offsetParent&&c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText'));if(!cells.length)return;
+ // Al abrir: una sola imagen, en TC la serie venosa axial y, al final, el selector de series (la barra de arriba) cerrado.
+ // No se supone cómo parte el selector: con «unload» funcionando otra vez, Synapse puede recordar que quedó cerrado (o
+ // abrirlo de nuevo al terminar de cargar). Si hace falta se abre para elegir la serie, se cierra al final revisando que
+ // quede cerrado, y durante 30 s se vuelve a cerrar si Synapse lo reabre (salvo que el usuario toque fuera de la imagen).
+ const INI=window.__KYL_INI={selector:'',serie:'',pasos:[]},paso=x=>{INI.pasos.push(x);if(INI.pasos.length>12)INI.pasos.shift()};
+ const zz=ms=>new Promise(r=>setTimeout(r,ms));
+ const miniaturas=soloVisibles=>[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText')&&(!soloVisibles||c.offsetParent));
+ const cerrarSelector=async()=>{for(let k=0;k<2&&pickerShown();k++){act('SeriesPickerToggle');for(let i=0;i<20&&pickerShown();i++)await zz(150)}paso(pickerShown()?'selector sigue abierto':'selector cerrado')};
+ const elegirSerie=async()=>{
+  if(!miniaturas(true).length){
+   const habia=miniaturas().length>0;act('SeriesPickerToggle');for(let i=0;i<20&&!miniaturas(true).length;i++)await zz(150);
+   if(!miniaturas(true).length){if(!habia)act('SeriesPickerToggle');paso('sin miniaturas de series');return}paso('abrí el selector')}
+  const cells=miniaturas(true);
   const g0=cells[0].closest('.SP_StudyRow_L,.SP_StudyContainer_L');const mine=cells.filter(c=>!g0||c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')===g0);
-  let mod='';try{mod=JSON.parse(JSON.parse(localStorage.getItem('kyl_ctx')).kv.currentStudyData).modality||''}catch(e){}if(!/CT/i.test(mod))return;
+  let mod='';try{mod=JSON.parse(JSON.parse(localStorage.getItem('kyl_ctx')).kv.currentStudyData).modality||''}catch(e){}
+  if(!mod)try{mod=JSON.parse(dcm.cc.getValue('currentStudyData')).modality||''}catch(e){}
+  if(!mod)try{const l=JSON.parse(localStorage.getItem('kyl_list'));mod=(l.items.find(x=>x.instanceEUID==l.cur)||{}).procedureModality||''}catch(e){}
   const desc=c=>c.querySelector('.SP_DescriptionText').textContent;
   const score=d=>{if(/topo|locali|scout|\bcor\b|cor |sag|mip|mpr|3d|\bvr\b|minip|dose|todas|marcador/i.test(d))return -99;let s=0;
    if(/venos|portal|\bvp\b/i.test(d))s+=10;if(/_cc\b|_cc |\bcc\b|c\/c|con contraste|contrast/i.test(d))s+=6;if(/arterial|tard|delay|excret|sin contraste|_sc\b|_sc |\bsc\b/i.test(d))s-=8;
    if(/br4|b3\d|soft|standard|blanda/i.test(d))s+=2;if(/br6|bl6|b6\d|bone|lung|pulm|hueso|oseo/i.test(d))s-=2;if(/\b3[,.]0|\b3 ?mm/i.test(d))s+=1;return s};
   const best=mine.map(c=>[score(desc(c)),c]).filter(x=>x[0]>-99).sort((x,y)=>y[0]-x[0])[0];
-  if(best){await new Promise(r=>setTimeout(r,600));dropSeries(best[1]);await new Promise(r=>setTimeout(r,1500));act('Tile1up');tm(T=>T.measure('visor: serie elegida'))}})();
+  // en TC; si no se sabe la modalidad, solo si la serie dice venosa/portal
+  if(!best||!(/CT/i.test(mod)||(!mod&&best[0]>=10))){paso('sin serie venosa ('+(mod||'modalidad desconocida')+')');return}
+  INI.serie=desc(best[1]).trim();await zz(600);dropSeries(best[1]);await zz(1500);act('Tile1up');paso('serie '+INI.serie);tm(T=>T.measure('visor: serie elegida'))};
+ (async()=>{for(let i=0;i<600&&![...D.querySelectorAll('.TileView_IV')].some(vis);i++)await zz(100);
+  if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;
+  for(let i=0;i<30&&!miniaturas().length;i++)await zz(500);
+  INI.selector=!miniaturas().length?'sin miniaturas':pickerShown()?'abierto':'cerrado';paso('selector '+INI.selector+' al partir');tm(T=>T.measure('visor: cuadro y series'));
+  await zz(800);try{await layout('1x1')}catch(e){}await zz(500);act('Tile1up');paso('1 imagen');
+  try{await elegirSerie()}catch(e){paso('error al elegir serie: '+String(e&&e.message||e).slice(0,60))}
+  await cerrarSelector();
+  let usuario=false;D.addEventListener('pointerdown',e=>{const t=e.target;if(t&&t.closest&&!t.closest('.TileView_IV,#smv,#smvser,#smvpill'))usuario=true},true);
+  for(let i=0;i<30&&!usuario;i++){await zz(1000);if(!usuario&&!pickTemp&&panel.dataset.k!='ser'&&pickerShown()){paso('Synapse reabrió el selector');await cerrarSelector()}}})();
  bar.append(
   row(mk('Exámenes','p',openExams),mk('Ventana ▾','p',openWin),mk('Series','p',openSeries),medB),
   row(mk('▲',0,()=>{const t0=pnow();key('ArrowUp','ArrowUp',38);tm(T=>T.cut(t0))},1),mk('▼',0,()=>{const t0=pnow();key('ArrowDown','ArrowDown',40);tm(T=>T.cut(t0))},1),lay,mk('Eje ▾',0,ejeTap),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
@@ -335,6 +380,7 @@ function viewerTools(){
 }
 const T=timing();
 unloadBridge();
+salidaSynapse();
 if(/^\/ImageViewer\//i.test(location.pathname)){viewerTools();return}
 if(window.__SM){window.__SM.open();return}
 const USER=(window.SynapseSignOn&&SynapseSignOn.Session&&SynapseSignOn.Session.UserName)||'BECADO3',ID=encodeURIComponent('/Synapse/All Studies');
@@ -429,7 +475,8 @@ async function report(iuid,ds){
  if(h.includes('An error occurred'))throw new Error('No se pudo leer el informe');
  const doc=new DOMParser().parseFromString(h,'text/html');let t=doc.body.innerText||doc.body.textContent||'';
  const m=t.match(/Sexo\s*:\s*\n\s*\S*[ \t]*\n/);if(m)t=t.slice(m.index+m[0].length);
- const tmp=document.createElement('div');tmp.innerHTML=t.replace(/<br\s*\/?>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<(?!br|\/p)[^>]+>/gi,'');
+ // DOMParser no carga imágenes ni corre atributos on…: un div del documento sí lo haría con texto como <img onerror=…>
+ const tmp=new DOMParser().parseFromString('<!DOCTYPE html><body>'+t.replace(/<br\s*\/?>/gi,'\n').replace(/<\/p>/gi,'\n').replace(/<(?!br|\/p)[^>]+>/gi,''),'text/html').body;
  return (tmp.textContent||'').replace(/[ \t]+/g,' ').replace(/\n\s*\n+/g,'\n\n').trim()||'(Informe vacío)';
 }
 const fdate=s=>{const d=new Date(s);if(isNaN(d))return s||'';const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
@@ -438,7 +485,7 @@ let rows=[],modSel='Todas';
 // tiempos ocultos: cinco toques rápidos en KYLAPSE
 let nTap=0,tTap=0;
 function brandTap(){const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap<5)return;nTap=0;
- const box=$('div',{class:'tm'},$('b',{},'Tiempos (solo en este teléfono, no se envían)'),...T.show().map(t=>$('div',{},t)),...((window.__KYL_UL&&window.__KYL_UL.info)?window.__KYL_UL.info():['unload: sin puente']).map(t=>$('div',{},t)),$('button',{class:'upd',style:'margin-top:8px',on:{click:()=>box.remove()}},'Cerrar'));root.append(box)}
+ const box=$('div',{class:'tm'},$('b',{},'Tiempos (solo en este teléfono, no se envían)'),...T.show().map(t=>$('div',{},t)),...((window.__KYL_UL&&window.__KYL_UL.info)?window.__KYL_UL.info():['unload: sin puente']).map(t=>$('div',{},t)),...((window.__KYL_SAL&&window.__KYL_SAL.lineas)?window.__KYL_SAL.lineas():[]).map(t=>$('div',{},t)),$('button',{class:'upd',style:'margin-top:8px',on:{click:()=>box.remove()}},'Cerrar'));root.append(box)}
 const inp=$('input',{type:'text',inputmode:'text',autocomplete:'off',autocapitalize:'words',spellcheck:'false',placeholder:'RUT o Apellidos, Nombre'});
 const goBtn=$('button',{class:'go'},'Buscar');
 const chips=$('div',{class:'chips'});
@@ -538,7 +585,7 @@ function openImgs(r,btn){
   const ub='('+unloadBridge+')()',tu=Date.now();
   const iu=setInterval(()=>{try{if(w.closed||Date.now()-tu>60e3){clearInterval(iu);return}const d=w.document;if(d===d0||w.location.pathname.indexOf('/ImageViewer/')!=0)return;
    if(!w.__KYL_UL){if(!d.documentElement)return;const s=d.createElement('script');s.textContent=ub;(d.head||d.documentElement).append(s);s.remove()}clearInterval(iu)}catch(e){}},40);
-  const code='('+timing+')();window.__KYL_VER='+JSON.stringify(VERSION)+';('+unloadBridge+')();window.__KYL_SC='+studyCtx+';('+viewerTools+')()';let k=0;
+  const code='('+timing+')();window.__KYL_VER='+JSON.stringify(VERSION)+';('+unloadBridge+')();('+salidaSynapse+')();window.__KYL_SC='+studyCtx+';('+viewerTools+')()';let k=0;
   const iv=setInterval(()=>{k++;try{if(w.closed||k>240){clearInterval(iv);return}const d=w.document;if(d.body&&d.querySelector('.TileView_IV')&&!w.__SMV&&w.location.pathname.indexOf('/ImageViewer/')==0){const s=d.createElement('script');s.textContent=code;d.body.append(s);s.remove();clearInterval(iv)}}catch(e){}},500);
  });
 }
