@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.17.3';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.17.4';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -342,7 +342,7 @@ function viewerTools(){
    [...new Set(rs.slice(-40).map(r=>r.initiatorType+' '+tap(r.name)))].slice(-4).forEach(u=>o.push('forma: '+u))}catch(e){}
   try{const V=fujifilm.synapse.viewer,ks=[];for(const nm of Object.keys(V))if(/action/i.test(nm)&&V[nm]&&typeof V[nm]=='object')Object.keys(V[nm]).forEach(k=>{if(/load|cine|cach|fetch|prel|stack/i.test(k))ks.push(k)});o.push('acciones: '+(ks.slice(0,20).join(' ')||'-'))}catch(e){}
   return o};
- const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),...carga().map(t=>[t]),[estInfo()],['inicio: '+(INI.pasos.join(' → ')||'-')],...ulInfo().map(t=>[t]),...salInfo().map(t=>[t]),['Cerrar',()=>{}]]);
+ const showTimes=()=>pick('tiempos',[['Tiempos de esta pantalla. Quedan solo en este teléfono mientras está abierta; no se envían.'],...(T?T.show():['Sin medición']).map(t=>[t]),...carga().map(t=>[t]),[estInfo()],['inicio: '+(INI.pasos.join(' → ')||'-')],['selector: '+miniaturas().length+' miniaturas ('+miniaturas(true).length+' a la vista) · barra '+(spVisible()?'a la vista':'oculta')],...ulInfo().map(t=>[t]),...salInfo().map(t=>[t]),['Cerrar',()=>{}]]);
  let nTap=0,tTap=0;const ejeTap=()=>{const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap>=5){nTap=0;showTimes();return}openAxis()};
  (async()=>{for(let i=0;i<900;i++){if([...D.querySelectorAll('.TileView_IV')].some(vis)){tm(T=>T.measure('visor: primer cuadro'));return}await new Promise(r=>setTimeout(r,100))}})();
  // Al abrir: una sola imagen, en TC la serie venosa axial y, al final, el selector de series (la barra de arriba) cerrado.
@@ -352,11 +352,19 @@ function viewerTools(){
  const INI=window.__KYL_INI={selector:'',serie:'',pasos:[]},paso=x=>{INI.pasos.push(x);if(INI.pasos.length>12)INI.pasos.shift()};
  const zz=ms=>new Promise(r=>setTimeout(r,ms));
  const miniaturas=soloVisibles=>[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText')&&(!soloVisibles||c.offsetParent));
+ // barra del selector a la vista (elementos con clase SP_…), aunque todavía no tenga miniaturas
+ const spVisible=()=>[...D.querySelectorAll('[class^="SP_"],[class*=" SP_"]')].some(e=>e.offsetParent&&e.offsetHeight>0);
+ // Con el selector cerrado Synapse no dibuja las miniaturas: no sirve esperar a que aparezcan solas (eso dejaba la serie
+ // venosa para después de 15 s, o nunca). Se abre si está cerrado y se esperan; si no aparecen y la barra quedó cerrada (quizá
+ // estaba abierta cargando y se cerró), se vuelve a abrir y se espera otro poco.
+ const abrirSelector=async()=>{if(miniaturas(true).length)return true;
+  if(!spVisible()){act('SeriesPickerToggle');paso('abrí el selector')}
+  for(let i=0;i<40&&!miniaturas(true).length;i++)await zz(150);
+  if(!miniaturas(true).length&&!spVisible()){act('SeriesPickerToggle');paso('lo abrí de nuevo');for(let i=0;i<40&&!miniaturas(true).length;i++)await zz(150)}
+  return miniaturas(true).length>0};
  const cerrarSelector=async()=>{for(let k=0;k<2&&pickerShown();k++){act('SeriesPickerToggle');for(let i=0;i<20&&pickerShown();i++)await zz(150)}paso(pickerShown()?'selector sigue abierto':'selector cerrado')};
  const elegirSerie=async()=>{
-  if(!miniaturas(true).length){
-   const habia=miniaturas().length>0;act('SeriesPickerToggle');for(let i=0;i<20&&!miniaturas(true).length;i++)await zz(150);
-   if(!miniaturas(true).length){if(!habia)act('SeriesPickerToggle');paso('sin miniaturas de series');return}paso('abrí el selector')}
+  if(!await abrirSelector()){paso('sin miniaturas de series');return}
   const cells=miniaturas(true);
   const g0=cells[0].closest('.SP_StudyRow_L,.SP_StudyContainer_L');const mine=cells.filter(c=>!g0||c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')===g0);
   let mod='';try{mod=JSON.parse(JSON.parse(localStorage.getItem('kyl_ctx')).kv.currentStudyData).modality||''}catch(e){}
@@ -369,12 +377,15 @@ function viewerTools(){
   const best=mine.map(c=>[score(desc(c)),c]).filter(x=>x[0]>-99).sort((x,y)=>y[0]-x[0])[0];
   // en TC; si no se sabe la modalidad, solo si la serie dice venosa/portal
   if(!best||!(/CT/i.test(mod)||(!mod&&best[0]>=10))){paso('sin serie venosa ('+(mod||'modalidad desconocida')+')');return}
-  INI.serie=desc(best[1]).trim();await zz(600);dropSeries(best[1]);await zz(1500);act('Tile1up');paso('serie '+INI.serie);tm(T=>T.measure('visor: serie elegida'))};
+  INI.serie=desc(best[1]).trim();await zz(300);dropSeries(best[1]);await zz(1000);act('Tile1up');paso('serie '+INI.serie);tm(T=>T.measure('visor: serie elegida'))};
  (async()=>{for(let i=0;i<600&&![...D.querySelectorAll('.TileView_IV')].some(vis);i++)await zz(100);
   if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;
-  for(let i=0;i<30&&!miniaturas().length;i++)await zz(500);
-  INI.selector=!miniaturas().length?'sin miniaturas':pickerShown()?'abierto':'cerrado';paso('selector '+INI.selector+' al partir');tm(T=>T.measure('visor: cuadro y series'));
-  await zz(800);try{await layout('1x1')}catch(e){}await zz(500);act('Tile1up');paso('1 imagen');
+  // un momento para que Synapse dibuje lo suyo si el selector parte abierto (máximo 2 s); si a los 0,6 s la barra ni se ve,
+  // está cerrada y no se espera más
+  for(let i=0;i<10&&!miniaturas(true).length&&!(i>=3&&!spVisible());i++)await zz(200);
+  INI.selector=miniaturas(true).length?'abierto':spVisible()?'abierto sin miniaturas aún':miniaturas().length?'cerrado (miniaturas ocultas)':'cerrado';
+  paso('selector '+INI.selector+' al partir');tm(T=>T.measure('visor: cuadro y series'));
+  try{await layout('1x1')}catch(e){}await zz(300);act('Tile1up');paso('1 imagen');
   try{await elegirSerie()}catch(e){paso('error al elegir serie: '+String(e&&e.message||e).slice(0,60))}
   await cerrarSelector();
   let usuario=false;D.addEventListener('pointerdown',e=>{const t=e.target;if(t&&t.closest&&!t.closest('.TileView_IV,#smv,#smvser,#smvpill'))usuario=true},true);

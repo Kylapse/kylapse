@@ -7,7 +7,8 @@
                           hidden  oculto (como si Synapse recordara que se cerró al salir)
                           late    visible, pero las miniaturas aparecen a los 4 s
                           reshow  visible; Synapse lo vuelve a abrir solo a los 12 s
-                          persist recuerda al salir (unload) si quedó abierto o cerrado, como sospechamos de Synapse
+                          lazy    cerrado y sin miniaturas en la página hasta abrirlo (como el Synapse real)
+                          persist recuerda al salir (unload) si quedó abierto o cerrado, sin miniaturas mientras está cerrado
 """
 import http.server
 import json
@@ -41,15 +42,17 @@ var series=['Topograma','T.A.P._SC 3mm','T.A.P._ARTERIAL 3mm','T.A.P._CC 3mm','T
 function render(){var row=document.getElementById('row');row.innerHTML='';series.forEach(function(s){
   var c=document.createElement('div');c.className='SP_ThumbnailCell_L';
   c.innerHTML='<div draggable="true" style="width:80px;height:60px;background:#666"></div><div class="SP_DescriptionText">'+s+'</div>';row.appendChild(c)})}
-function setPicker(v){picker.style.display=v?'flex':'none'}
+var LAZY=MODE==='lazy'||MODE==='persist';
+// LAZY: como Synapse real, con el selector cerrado no hay miniaturas en la página; aparecen 0,8 s después de abrirlo
+function setPicker(v){picker.style.display=v?'flex':'none';if(LAZY){if(v)setTimeout(render,800);else document.getElementById('row').innerHTML=''}}
 if(MODE==='persist'){setPicker(localStorage.getItem('IV_selector')!=='oculto');
   // como haría un visor que recuerda su estado al salir (solo corre si «unload» está permitido)
   addEventListener('unload',function(){localStorage.setItem('IV_selector',picker.style.display==='none'?'oculto':'visible');navigator.sendBeacon('/ViewerService/api/user/settings','{}')})}
-else setPicker(MODE!=='hidden');
-if(MODE==='late')setTimeout(render,4000);else render();
+else setPicker(MODE!=='hidden'&&MODE!=='lazy');
+if(MODE==='late')setTimeout(render,4000);else if(!LAZY)render();
 if(MODE==='reshow')setTimeout(function(){LOG.push('synapse reabre selector');setPicker(true)},12000);
 document.addEventListener('dragstart',function(e){var c=e.target.closest('.SP_ThumbnailCell_L');dragDesc=c&&c.querySelector('.SP_DescriptionText').textContent},true);
-document.querySelector('.TileView_IV canvas').addEventListener('drop',function(){window.__dropped=dragDesc;LOG.push('drop '+dragDesc)});
+document.querySelector('.TileView_IV canvas').addEventListener('drop',function(){window.__dropped=dragDesc;window.__tDrop=performance.now();LOG.push('drop '+dragDesc)});
 window.__mouse=0;window.__flecha=0;var tv=document.querySelector('.TileView_IV');
 tv.addEventListener('mousedown',function(){window.__mouse++},true);
 tv.addEventListener('keydown',function(e){if(e.key==='ArrowDown'||e.key==='ArrowUp')window.__flecha++},true);
