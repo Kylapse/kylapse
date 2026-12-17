@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.17.4';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.17.5';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -155,9 +155,11 @@ function viewerTools(){
  // aparece solo con CSS.
  let tDlg=0;const revisarDlgs=()=>{if(!tDlg)tDlg=setTimeout(()=>{tDlg=0;try{closeDlgs()}catch(e){}},120)};
  const esNuestro=n=>n.closest&&n.closest('#smv,#smvser,#smvpill,#sm'),BTN='button,input[type=button],a.btn,.btn';
- try{new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(t.nodeType!==1||esNuestro(t))continue;
-   if(m.type=='childList'){for(const n of m.addedNodes)if(n.nodeType===1&&!esNuestro(n)&&(n.matches(BTN)||n.querySelector(BTN))){revisarDlgs();return}}
-   else if(DLG.test((t.getAttribute('class')||'')+' '+(t.getAttribute('role')||''))||t.matches(BTN)){revisarDlgs();return}}})
+ // lo barato primero: con una revisión ya agendada no se mira nada; texto y estilos de cualquier cosa que no sea aviso se saltan
+ try{new MutationObserver(ms=>{if(tDlg)return;for(let j=0;j<ms.length;j++){const m=ms[j];
+   if(m.type=='childList'){const a=m.addedNodes;for(let i=0;i<a.length;i++){const n=a[i];if(n.nodeType!==1)continue;
+     const tg=n.tagName;if((tg=='BUTTON'||tg=='INPUT'||(n.firstElementChild&&n.querySelector(BTN)))&&!esNuestro(n)){revisarDlgs();return}}}
+   else{const t=m.target,c=t.getAttribute('class');if(((c&&DLG.test(c))||t.tagName=='BUTTON')&&!esNuestro(t)){revisarDlgs();return}}}})
   .observe(D.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']})}catch(e){}
  closeDlgs();setInterval(closeDlgs,3000);
  const px=v=>Math.round(v*S)+'px';
@@ -213,7 +215,7 @@ function viewerTools(){
  // ya no encuentra pedidos nuevos. Se agranda y, si igual se llena, se vacía para que entren los nuevos.
  try{performance.setResourceTimingBufferSize(3000);performance.addEventListener('resourcetimingbufferfull',()=>{try{performance.clearResourceTimings()}catch(e){}})}catch(e){}
  const MB=1048576,dmem=+navigator.deviceMemory||4,TOPE=(dmem>=8?200:dmem>=4?120:60)*MB;
- const PRE={sid:0,map:new Map(),bytes:0,ok:0,tot:0,t0:0,ms:0,hits:0,why:'esperando',fm:null,busy:false,done:false,param:'',vol:new Set()};
+ const PRE={arranque:false,sid:0,map:new Map(),bytes:0,ok:0,tot:0,t0:0,ms:0,hits:0,why:'esperando',fm:null,busy:false,done:false,param:'',vol:new Set()};
  const WADO=/\/ViewerService\/api\/wado\?/i;
  const aUrl=u=>{try{return new URL(String(u),location.href)}catch(e){return null}};
  const clave=u=>{const x=aUrl(u);if(!x)return null;const p=new URLSearchParams(x.search);PRE.vol.forEach(k=>p.delete(k));p.sort();return x.pathname.toLowerCase()+'?'+p};
@@ -262,7 +264,10 @@ function viewerTools(){
   Object.defineProperty(HTMLImageElement.prototype,'src',{configurable:true,enumerable:ds.enumerable,get(){return this.__kylSrc||ds.get.call(this)},set(v){ds.set.call(this,cambiar(this,v))}});
   const sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){if(this instanceof HTMLImageElement&&String(n).toLowerCase()=='src')v=cambiar(this,v);return sa.call(this,n,v)};
  }catch(e){PRE.why='sin intercepción: '+String(e&&e.message||e).slice(0,60)}
- async function precargar(){if(PRE.busy)return;const fr=curFrame();if(!fr)return;let fm,arr;try{fm=fr.f.getFrameModel();arr=fm.getImageDataArray()}catch(e){return}
+ // Si cambió la serie mientras bajaba la anterior, se corta esa (sus obreros miran PRE.fm) para empezar la nueva enseguida.
+ async function precargar(){if(!PRE.arranque)return;const fr=curFrame();
+  if(PRE.busy){try{if(fr&&fr.f.getFrameModel()!==PRE.fm){PRE.fm=null;PRE.why='cambió la serie'}}catch(e){}return}
+  if(!fr)return;let fm,arr;try{fm=fr.f.getFrameModel();arr=fm.getImageDataArray()}catch(e){return}
   if(PRE.fm===fm&&PRE.done)return;
   const a=aprender(arr);if(a.why){PRE.why=a.why;return}
   if(PRE.fm!==fm)PRE.sid++;PRE.busy=true;PRE.fm=fm;PRE.done=false;PRE.param=a.param;PRE.vol=a.vol;PRE.why='';PRE.ok=0;PRE.t0=pnow();tm(T=>T.mark('precarga'));
@@ -272,9 +277,10 @@ function viewerTools(){
    const u=new URL(a.tpl.href);u.searchParams.set(a.param,v);const k=clave(u.href);const e=PRE.map.get(k);if(e)e.s=PRE.sid;else cola.push([u.href,k])}
   PRE.tot=cola.length;let corte=false,lleno=false;
   const obrero=async()=>{while(cola.length&&!corte&&!lleno&&PRE.fm===fm){const [u,k]=cola.shift();
-   try{const r=await fetch(u,{credentials:'same-origin'});if(!r.ok){PRE.why='HTTP '+r.status;corte=true;break}const b=await r.blob();if(guardar(k,URL.createObjectURL(b),b.size))PRE.ok++;else if(!lleno){lleno=true;PRE.why='memoria: tope '+Math.round(TOPE/MB)+' MB, quedan los cortes más cercanos'}}catch(e){PRE.why='red: '+String(e&&e.message||e).slice(0,40);corte=true}}};
+   try{const r=await fetch(u,{credentials:'same-origin',priority:'low'});if(!r.ok){PRE.why='HTTP '+r.status;corte=true;break}const b=await r.blob();if(guardar(k,URL.createObjectURL(b),b.size))PRE.ok++;else if(!lleno){lleno=true;PRE.why='memoria: tope '+Math.round(TOPE/MB)+' MB, quedan los cortes más cercanos'}}catch(e){PRE.why='red: '+String(e&&e.message||e).slice(0,40);corte=true}}};
   try{await Promise.all([obrero(),obrero(),obrero(),obrero()])}finally{PRE.ms=Math.round(pnow()-PRE.t0);PRE.busy=false;PRE.done=(lleno||!corte)&&PRE.fm===fm;tm(T=>T.measure('precarga','precarga',PRE.ok+'/'+PRE.tot+' cortes'))}}
- setInterval(()=>{precargar().catch(()=>{PRE.busy=false})},1500);
+ // prioridad baja: los cortes que pide el visor (los que se están mirando) pasan primero
+ setInterval(()=>{precargar().catch(()=>{PRE.busy=false})},1000);
  // ¿El visor abrió el examen que se pidió? Pedido: el contexto que Kylapse dejó justo antes de abrir esta página. En pantalla:
  // el identificador de estudio que más se repite en los pedidos de cortes (la serie a la vista pide decenas). Solo se avisa
  // con evidencia clara de otro examen; si los pedidos no traen el estudio, no se dice nada.
@@ -357,19 +363,21 @@ function viewerTools(){
  // Con el selector cerrado Synapse no dibuja las miniaturas: no sirve esperar a que aparezcan solas (eso dejaba la serie
  // venosa para después de 15 s, o nunca). Se abre si está cerrado y se esperan; si no aparecen y la barra quedó cerrada (quizá
  // estaba abierta cargando y se cerró), se vuelve a abrir y se espera otro poco.
- const abrirSelector=async()=>{if(miniaturas(true).length)return true;
-  if(!spVisible()){act('SeriesPickerToggle');paso('abrí el selector')}
+ const abrirSelector=async yaPedido=>{if(miniaturas(true).length)return true;
+  if(!yaPedido&&!spVisible()){act('SeriesPickerToggle');paso('abrí el selector')}
   for(let i=0;i<40&&!miniaturas(true).length;i++)await zz(150);
   if(!miniaturas(true).length&&!spVisible()){act('SeriesPickerToggle');paso('lo abrí de nuevo');for(let i=0;i<40&&!miniaturas(true).length;i++)await zz(150)}
   return miniaturas(true).length>0};
  const cerrarSelector=async()=>{for(let k=0;k<2&&pickerShown();k++){act('SeriesPickerToggle');for(let i=0;i<20&&pickerShown();i++)await zz(150)}paso(pickerShown()?'selector sigue abierto':'selector cerrado')};
- const elegirSerie=async()=>{
-  if(!await abrirSelector()){paso('sin miniaturas de series');return}
-  const cells=miniaturas(true);
-  const g0=cells[0].closest('.SP_StudyRow_L,.SP_StudyContainer_L');const mine=cells.filter(c=>!g0||c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')===g0);
-  let mod='';try{mod=JSON.parse(JSON.parse(localStorage.getItem('kyl_ctx')).kv.currentStudyData).modality||''}catch(e){}
+ const modalidad=()=>{let mod='';try{mod=JSON.parse(JSON.parse(localStorage.getItem('kyl_ctx')).kv.currentStudyData).modality||''}catch(e){}
   if(!mod)try{mod=JSON.parse(dcm.cc.getValue('currentStudyData')).modality||''}catch(e){}
   if(!mod)try{const l=JSON.parse(localStorage.getItem('kyl_list'));mod=(l.items.find(x=>x.instanceEUID==l.cur)||{}).procedureModality||''}catch(e){}
+  return mod};
+ const fmFoco=()=>{try{return fujifilm.synapse.viewer.MainViewModel.getInstance().getTileInFocus().getParentFrame().getFrameModel()}catch(e){return null}};
+ const elegirSerie=async(mod,yaPedido)=>{
+  if(!await abrirSelector(yaPedido)){paso('sin miniaturas de series');return}
+  const cells=miniaturas(true);
+  const g0=cells[0].closest('.SP_StudyRow_L,.SP_StudyContainer_L');const mine=cells.filter(c=>!g0||c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')===g0);
   const desc=c=>c.querySelector('.SP_DescriptionText').textContent;
   const score=d=>{if(/topo|locali|scout|\bcor\b|cor |sag|mip|mpr|3d|\bvr\b|minip|dose|todas|marcador/i.test(d))return -99;let s=0;
    if(/venos|portal|\bvp\b/i.test(d))s+=10;if(/_cc\b|_cc |\bcc\b|c\/c|con contraste|contrast/i.test(d))s+=6;if(/arterial|tard|delay|excret|sin contraste|_sc\b|_sc |\bsc\b/i.test(d))s-=8;
@@ -377,17 +385,26 @@ function viewerTools(){
   const best=mine.map(c=>[score(desc(c)),c]).filter(x=>x[0]>-99).sort((x,y)=>y[0]-x[0])[0];
   // en TC; si no se sabe la modalidad, solo si la serie dice venosa/portal
   if(!best||!(/CT/i.test(mod)||(!mod&&best[0]>=10))){paso('sin serie venosa ('+(mod||'modalidad desconocida')+')');return}
-  INI.serie=desc(best[1]).trim();await zz(300);dropSeries(best[1]);await zz(1000);act('Tile1up');paso('serie '+INI.serie);tm(T=>T.measure('visor: serie elegida'))};
+  // se suelta la serie, se cierra el selector mientras carga y se pone 1 imagen apenas el cuadro cambia de serie (no 1 s fijo)
+  INI.serie=desc(best[1]).trim();const fm0=fmFoco();await zz(100);dropSeries(best[1]);paso('serie '+INI.serie);await cerrarSelector();
+  if(fm0){for(let i=0;i<20;i++){const f=fmFoco();if(f&&f!==fm0)break;await zz(75)}}else await zz(800);
+  act('Tile1up');tm(T=>T.measure('visor: serie elegida'))};
+ // la precarga parte cuando terminó el arranque (no baja la serie que se va a reemplazar ni compite con la venosa); 12 s máximo
+ setTimeout(()=>{PRE.arranque=true},12000);
  (async()=>{for(let i=0;i<600&&![...D.querySelectorAll('.TileView_IV')].some(vis);i++)await zz(100);
-  if(![...D.querySelectorAll('.TileView_IV')].some(vis))return;
+  if(![...D.querySelectorAll('.TileView_IV')].some(vis)){PRE.arranque=true;return}
   // un momento para que Synapse dibuje lo suyo si el selector parte abierto (máximo 2 s); si a los 0,6 s la barra ni se ve,
   // está cerrada y no se espera más
   for(let i=0;i<10&&!miniaturas(true).length&&!(i>=3&&!spVisible());i++)await zz(200);
   INI.selector=miniaturas(true).length?'abierto':spVisible()?'abierto sin miniaturas aún':miniaturas().length?'cerrado (miniaturas ocultas)':'cerrado';
   paso('selector '+INI.selector+' al partir');tm(T=>T.measure('visor: cuadro y series'));
-  try{await layout('1x1')}catch(e){}await zz(300);act('Tile1up');paso('1 imagen');
-  try{await elegirSerie()}catch(e){paso('error al elegir serie: '+String(e&&e.message||e).slice(0,60))}
-  await cerrarSelector();
+  // En TC (o si no se sabe), si el selector está cerrado se abre ya: sus miniaturas se dibujan mientras se pone 1 imagen.
+  // Con otra modalidad no se toca el selector.
+  const mod=modalidad(),buscar=!mod||/CT/i.test(mod);let pedido=false;
+  if(buscar&&!miniaturas(true).length&&!spVisible()){act('SeriesPickerToggle');pedido=true;paso('abrí el selector')}
+  try{await layout('1x1')}catch(e){}await zz(120);act('Tile1up');paso('1 imagen');
+  if(buscar){try{await elegirSerie(mod,pedido)}catch(e){paso('error al elegir serie: '+String(e&&e.message||e).slice(0,60))}}else paso('sin serie venosa ('+mod+')');
+  if(pickerShown())await cerrarSelector();PRE.arranque=true;
   let usuario=false;D.addEventListener('pointerdown',e=>{const t=e.target;if(t&&t.closest&&!t.closest('.TileView_IV,#smv,#smvser,#smvpill'))usuario=true},true);
   for(let i=0;i<30&&!usuario;i++){await zz(1000);if(!usuario&&!pickTemp&&panel.dataset.k!='ser'&&pickerShown()){paso('Synapse reabrió el selector');await cerrarSelector()}}})();
  bar.append(
