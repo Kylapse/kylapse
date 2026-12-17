@@ -725,6 +725,13 @@ public class MainActivity extends Activity {
         public void accDone() {
             if (isSynapse(pageHost)) pendingAcc = null;
         }
+
+        /** Versión de la app. Que exista le dice a Kylapse que esta app ya trae el arreglo del examen anterior. */
+        @JavascriptInterface
+        public String ver() {
+            if (!isSynapse(pageHost)) return "";
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+        }
     }
 
     private static final String KEY_ALIAS = "kylapse_cred";

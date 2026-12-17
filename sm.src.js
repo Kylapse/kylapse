@@ -373,6 +373,9 @@ const css=`
 #sm .err{color:#E05A4E}
 #sm .tm{position:absolute;left:10px;right:10px;bottom:10px;z-index:2;max-height:50vh;overflow-y:auto;background:#0D1A19;border:1px solid #76D7B5;border-radius:12px;padding:12px;font-size:13px;color:#E6EEEC}
 #sm .tm b{display:block;margin-bottom:6px;color:#9AB0AB}
+#sm .updapp{margin-top:9px;padding:9px 11px;border:1px solid #D7DB83;border-radius:10px;background:#1B2929;color:#E6EEEC;font-size:14px;line-height:1.4}
+#sm .updapp a{color:#D7DB83;font-weight:700}
+#sm .updapp .upd{margin-left:6px}
 `;
 const norm=s=>String(s||'').toUpperCase().replace(/[^0-9K]/g,'').replace(/^0+/,'');
 function dv(b){let s=0,m=2;for(let i=b.length-1;i>=0;i--){s+=+b[i]*m;m=m==7?2:m+1}const r=11-s%11;return r==11?'0':r==10?'K':String(r)}
@@ -577,7 +580,17 @@ const reo=$('button',{style:'position:fixed;right:12px;bottom:14px;z-index:21474
 let entered=0;
 function fit(){const sw=(screen&&screen.width)||innerWidth,z=innerWidth/sw;root.style.zoom=z>1.15?String(z):''}
 addEventListener('resize',()=>{if(root.isConnected)fit()});
-function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();if(!entered){entered=1;T.measure('entrar: página → buscador')}if(checkAcc())return;let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){inp.value=last;run()}else setTimeout(()=>inp.focus(),50)}
+// App instalada antes del arreglo del examen anterior (no trae KylApp.ver ni el puente al inicio de la página): si este
+// WebView bloquea «unload», avisa, como mucho una vez al día, que baje la app nueva. sm.js llega solo; el APK no.
+const APK='https://github.com/Kylapse/kylapse/releases/download/android-latest/kylapse.apk';
+function avisoApp(){if(root.querySelector('.updapp'))return;
+ try{if(!window.__KYL_APP||!window.__KYL_UL||!window.__KYL_UL.on||(window.KylApp&&typeof KylApp.ver=='function'))return;
+  if(Date.now()-(+localStorage.getItem('kyl_upd_t')||0)<20*3600e3)return}catch(e){return}
+ const tarde=()=>{try{localStorage.setItem('kyl_upd_t',String(Date.now()))}catch(e){}box.remove()};
+ const box=$('div',{class:'updapp'},'Hay una versión nueva de la app de Kylapse que evita que al abrir un examen aparezca el anterior. Bájala e instálala encima de esta: ',
+  $('a',{href:APK,on:{click:tarde}},'Descargar'),$('button',{class:'upd',on:{click:tarde}},'Más tarde'));
+ root.querySelector('.top').append(box)}
+function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();if(!entered){entered=1;T.measure('entrar: página → buscador')}avisoApp();if(checkAcc())return;let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){inp.value=last;run()}else setTimeout(()=>inp.focus(),50)}
 function close(){root.remove();document.documentElement.style.overflow='';if(vpOld!=null)vp.content=vpOld;if(window.__KYL_APP)document.body.append(reo)}
 window.__SM={open,close,search,acc:()=>{if(!root.isConnected)open();else checkAcc()}};window.__SMopen=r=>openImgs(r,{textContent:''});open();
 })();
