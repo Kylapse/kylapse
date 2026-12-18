@@ -434,30 +434,48 @@ const css=`
 #sm,#sm *{box-sizing:border-box;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #sm .top{background:#0D1A19;padding:10px 12px;border-bottom:1px solid #2E4140;flex:none}
 #sm .row{display:flex;gap:8px;align-items:center}
-#sm .brand{font-weight:300;color:#FFFFFF;font-size:19px;letter-spacing:3px;flex:1;white-space:nowrap;overflow:hidden}
-#sm .brand .hs{color:#9AB0AB;font-size:12px;letter-spacing:1px;font-weight:400}
+#sm .brand{font-weight:300;color:#FFFFFF;font-size:18px;letter-spacing:2.5px;line-height:1.15;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden}
+@media(max-width:380px){#sm .brand{font-size:16px;letter-spacing:2px}}
+#sm .brand .hs{display:block;color:#9AB0AB;font-size:11px;letter-spacing:1px;font-weight:400}
 #sm .x{background:none;border:0;color:#9AB0AB;font-size:26px;padding:0 6px;line-height:1}
 #sm input{flex:1 1 auto;width:100%;min-width:0;font-size:20px;padding:11px 12px;border-radius:10px;border:1px solid #2E4140;background:#1B2929;color:#fff;outline:none}
 #sm input:focus{border-color:#76D7B5}
-#sm .go{font-size:17px;font-weight:700;padding:12px 16px;border-radius:10px;border:0;background:#38946D;color:#FFFFFF;flex:0 0 auto;width:auto}
+#sm .go{font-size:17px;font-weight:700;padding:12px 16px;min-height:48px;border-radius:10px;border:0;background:#2E7D5B;color:#FFFFFF;flex:0 0 auto;width:auto}
+#sm .iw{position:relative;flex:1 1 auto;min-width:0;display:flex}
+#sm .iw.has input{padding-right:46px}
+#sm .clr{position:absolute;right:0;top:0;bottom:0;width:46px;display:none;align-items:center;justify-content:center;background:none;border:0;color:#9AB0AB;font-size:20px;padding:0}
+#sm .iw.has .clr{display:flex}
 #sm .chips{display:flex;gap:6px;overflow-x:auto;padding-top:9px;scrollbar-width:none}
 #sm .chips::-webkit-scrollbar{display:none}
-#sm .chip{flex:none;padding:6px 12px;border-radius:16px;border:1px solid #2E4140;background:#1B2929;color:#9AB0AB;font-size:14px}
-#sm .chip.on{background:#38946D;color:#FFFFFF;border-color:#76D7B5;font-weight:700}
+#sm .chip{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #2E4140;background:#1B2929;color:#9AB0AB;font-size:14px}
+#sm .chip.on{background:#2E7D5B;color:#FFFFFF;border-color:#76D7B5;font-weight:700}
 #sm .list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 10px 40px}
 #sm .pt{padding:4px 4px 10px;color:#9AB0AB;font-size:14px}
 #sm .pt b{color:#fff;font-size:17px;display:block}
 #sm .card{background:#1B2929;border:1px solid #2E4140;border-radius:12px;margin-bottom:9px;overflow:hidden}
 #sm .hd{padding:12px;display:flex;gap:10px;align-items:flex-start}
+#sm .hd>div:nth-child(2){flex:1 1 auto;min-width:0}
+#sm .card.last{box-shadow:inset 4px 0 0 #76D7B5}
+#sm .im{flex:none;width:44px;height:44px;margin:-6px -6px -6px 0;border-radius:10px;border:0;background:#2E7D5B;color:#FFFFFF;display:flex;align-items:center;justify-content:center;padding:0}
+#sm .im svg{width:24px;height:24px}
+#sm .nt{color:#E8837A;font-size:13px;margin-top:2px}
+#sm .hint{padding:2px 4px 10px;color:#9AB0AB;font-size:13px}
 #sm .mod{flex:none;min-width:44px;text-align:center;font-weight:700;font-size:13px;padding:4px 6px;border-radius:7px;background:#122221;color:#76D7B5;border:1px solid #76D7B5}
 #sm .desc{font-weight:600;font-size:16px}
 #sm .meta{color:#9AB0AB;font-size:13px;margin-top:2px}
+#sm .mt{display:flex;flex-wrap:wrap;column-gap:10px}
 #sm .meta .ok{color:#76D7B5}#sm .meta .no{color:#D7DB83}
-#sm .rep{display:none;border-top:1px solid #2E4140;padding:12px;white-space:pre-wrap;font-size:15px;line-height:1.5;background:#162625}
+#sm .rep{display:none;border-top:1px solid #2E4140;padding:12px;font-size:15px;line-height:1.5;background:#162625}
+#sm .rt{white-space:pre-wrap;overflow-wrap:anywhere}
+#sm .rt b{color:#fff}
+#sm .rt .bl{height:.6em}
+#sm .rt .imp{margin:6px -4px;padding:6px 8px;border-left:3px solid #76D7B5;background:#1E3532;border-radius:0 8px 8px 0}
 #sm .card.open .rep{display:block}
 #sm .acts{display:flex;gap:8px;margin-top:12px}
-#sm .btn{flex:1;font-size:15px;font-weight:600;padding:10px;border-radius:9px;border:1px solid #76D7B5;background:none;color:#76D7B5}
-#sm .btn.img{background:#38946D;color:#FFFFFF}
+#sm .btn{flex:1;font-size:15px;font-weight:600;padding:12px 10px;border-radius:9px;border:1px solid #76D7B5;background:none;color:#76D7B5}
+#sm .btn.img{background:#2E7D5B;color:#FFFFFF}
+#sm .hb{background:none;border:1px solid #2E4140;color:#B9CAC6;border-radius:10px;font-size:13px;min-height:44px;padding:0 9px;white-space:nowrap}
+#sm .hbs{display:flex;gap:6px;flex:0 0 auto}
 #sm .upd{background:none;border:1px solid #2E4140;color:#9AB0AB;border-radius:8px;font-size:12px;padding:4px 8px}
 #sm .msg{text-align:center;color:#9AB0AB;padding:40px 16px}
 #sm .err{color:#E05A4E}
@@ -525,50 +543,70 @@ async function report(iuid,ds){
 }
 const fdate=s=>{const d=new Date(s);if(isNaN(d))return s||'';const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
 // ---------- UI ----------
-let rows=[],modSel='Todas';
+let rows=[],modSel='Todas',openE='',lastEUID='',curQ='',view='',gen=0,ini=0;const cards=new Map();
 // tiempos ocultos: cinco toques rápidos en KYLAPSE
 let nTap=0,tTap=0;
 function brandTap(){const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap<5)return;nTap=0;
  const box=$('div',{class:'tm'},$('b',{},'Tiempos (solo en este teléfono, no se envían)'),...T.show().map(t=>$('div',{},t)),...((window.__KYL_UL&&window.__KYL_UL.info)?window.__KYL_UL.info():['unload: sin puente']).map(t=>$('div',{},t)),...((window.__KYL_SAL&&window.__KYL_SAL.lineas)?window.__KYL_SAL.lineas():[]).map(t=>$('div',{},t)),$('button',{class:'upd',style:'margin-top:8px',on:{click:()=>box.remove()}},'Cerrar'));root.append(box)}
-const inp=$('input',{type:'text',inputmode:'text',autocomplete:'off',autocapitalize:'words',spellcheck:'false',placeholder:'RUT o Apellidos, Nombre'});
+const inp=$('input',{type:'text',inputmode:'text',enterkeyhint:'search',autocomplete:'off',autocapitalize:'words',spellcheck:'false',placeholder:'RUT o Apellidos, Nombre'});
 const goBtn=$('button',{class:'go'},'Buscar');
 const chips=$('div',{class:'chips'});
-const list=$('div',{class:'list'},$('div',{class:'msg'},'Busca por RUT (con o sin puntos y guion) o por nombre: Apellido Paterno Apellido Materno, Nombres. Por número de acceso, con # delante: #123456.'));
+const HELP='Busca por RUT (con o sin puntos y guion) o por nombre: Apellido Paterno Apellido Materno, Nombres. Por número de acceso, con # delante: #123456.';
+const list=$('div',{class:'list'},$('div',{class:'msg'},HELP));
+const clr=$('button',{class:'clr','aria-label':'Borrar búsqueda',on:{mousedown:e=>e.preventDefault(),click:()=>{inp.value='';sx();inp.focus();startView()}}},'✕');
+const iw=$('div',{class:'iw'},inp,clr),sx=()=>iw.classList.toggle('has',!!inp.value),setQ=v=>{inp.value=v;sx()};
+inp.addEventListener('input',sx);
 const root=$('div',{id:'sm'},$('style',{},css),
  $('div',{class:'top'},
-  $('div',{class:'row',style:'margin-bottom:9px'},$('div',{class:'brand',on:{click:brandTap}},'KYL',$('span',{style:'color:#ED1A3A'},'A'),'PSE',$('span',{class:'hs'},' · '+(/^sjdpacs\./.test(location.host)?'HSJD':/^smnpacs/.test(location.host)?'SSMN':location.host.split('.')[0].toUpperCase()))),$('div',{style:'display:flex;gap:6px'},$('button',{class:'upd',on:{click:()=>histView()}},'Historial'),$('button',{class:'upd',on:{click:()=>changeUser()}},'Usuario'),window.__KYL_APP?$('button',{class:'upd',on:{click:()=>{location.href='kylapse://hospital'}}},'Hospital'):null)),
-  $('div',{class:'row'},inp,goBtn),chips),list);
+  $('div',{class:'row',style:'margin-bottom:9px'},$('div',{class:'brand',on:{click:brandTap}},'KYL',$('span',{style:'color:#ED1A3A'},'A'),'PSE',$('span',{class:'hs'},(/^sjdpacs\./.test(location.host)?'HSJD':/^smnpacs/.test(location.host)?'SSMN':location.host.split('.')[0].toUpperCase()))),$('div',{class:'hbs'},$('button',{class:'hb',on:{click:()=>histShow(false)}},'Historial'),$('button',{class:'hb',on:{click:()=>changeUser()}},'Cerrar sesión'),window.__KYL_APP?$('button',{class:'hb',on:{click:()=>{location.href='kylapse://hospital'}}},'Hospital'):null)),
+  $('div',{class:'row'},iw,goBtn),chips),list);
 async function changeUser(){
  if(!confirm('¿Cerrar la sesión de Synapse para entrar con otro usuario?'))return;
  msg('Cerrando sesión…');
- try{sessionStorage.removeItem('kyl_rut');localStorage.removeItem('kyl_list');localStorage.removeItem('kyl_ctx')}catch(e){}
+ try{sessionStorage.removeItem('kyl_rut');sessionStorage.removeItem('kyl_res');sessionStorage.removeItem('kyl_hist');localStorage.removeItem('kyl_list');localStorage.removeItem('kyl_ctx')}catch(e){}
  const go=()=>{location.href='/WorkflowUI/?u='+Date.now()};
  try{const S=SynapseSignOn.SessionManager;const url=S._location_authority+S._end_session_endpoint+'?'+(S._token_identity?'id_token_hint='+encodeURIComponent(S._token_identity)+'&':'')+'post_logout_redirect_uri='+encodeURIComponent(S._location_authority+S._logged_off_endpoint+'?keepopen=true');
   try{S.clearClientVariables()}catch(e){}
   const f=document.createElement('iframe');f.style.display='none';f.src=url;let n=0;f.onload=()=>{if(++n>=2||/logout/i.test((()=>{try{return f.contentWindow.location.pathname}catch(e){return ''}})()))setTimeout(go,400)};document.body.append(f);setTimeout(go,6000)}
  catch(e){try{await fetch('/SynapseSignOn/Logout.aspx?keepopen=true',{credentials:'include'})}catch(x){}go()}
 }
-async function histView(){
- msg('Cargando tu historial…');chips.replaceChildren();
+// Recientes: la lista de pacientes del historial de Synapse. Se guarda 10 min en sessionStorage (solo los campos que se usan).
+const HF=['patientUUID','externalPatientID','patientFullName','last_display_timestamp','displayTimestamp','procedureDescription','procedureModality'];
+const RF=['instanceEUID','studyUID','patientUUID','dataSource','procedureModality','risStudyEUID','procedureDescription','studyImageCount','displayTimestamp','reportStatusCode','patientFullName','externalPatientID'];
+const slim=(r,F)=>{const o={};F.forEach(k=>{if(r[k]!==undefined)o[k]=r[k]});return o};
+function histCache(){try{const c=JSON.parse(sessionStorage.getItem('kyl_hist')||'null');if(c&&c.u===USER&&Date.now()-c.t<6e5&&Array.isArray(c.recs)&&c.recs.length)return c.recs}catch(e){}return null}
+async function histFetch(){
  const b={ForceRefresh:true,Sorts:[{Column:'last_display_timestamp',Direction:-1}],Culture:'es-ES',UserLogin:USER,WorklistType:1,TargetDataSources:[]};
  const P=(p,body)=>fetch('/api/WorkflowEngine/Worklist/'+p+'?identifier=MyHistory&global=true',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
- try{const r=await P('Query',b);if(!r.Succeeded)throw new Error('Synapse no entregó el historial.');
-  const recs=r.NumResults>0?(await P('Retrieve',Object.assign({Length:300,Offset:0,SessionID:r.SessionID},b))).Records||[]:[];
-  if(!recs.length){msg('Tu historial en Synapse está vacío.');return}
-  const g=new Map();recs.forEach(x=>{const k=pkey(x);if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
-  list.replaceChildren($('div',{class:'pt'},$('b',{},'Tu historial'),'Pacientes que abriste en Synapse, del más reciente al más antiguo'),...[...g.values()].map(rs=>{const x=rs[0];
-   return $('div',{class:'card'},$('div',{class:'hd',on:{click:()=>{inp.value=x.externalPatientID||x.patientFullName||'';run()}}},
-    $('div',{},$('div',{class:'desc'},x.patientFullName||'(sin nombre)'),$('div',{class:'meta'},(x.externalPatientID?x.externalPatientID+' · ':'')+'visto '+fdate(x.last_display_timestamp||x.displayTimestamp).split(' ')[0]+' · '+(x.procedureDescription||x.procedureModality||'')))))}));
-  list.scrollTop=0}
- catch(e){msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
+ const r=await P('Query',b);if(!r.Succeeded)throw new Error('Synapse no entregó el historial.');
+ const recs=(r.NumResults>0?(await P('Retrieve',Object.assign({Length:300,Offset:0,SessionID:r.SessionID},b))).Records||[]:[]).map(x=>slim(x,HF));
+ if(recs.length)try{sessionStorage.setItem('kyl_hist',JSON.stringify({t:Date.now(),u:USER,recs}))}catch(e){}
+ return recs}
+const hint=()=>$('div',{class:'hint'},'RUT (con o sin puntos y guion), «Apellidos, Nombres» o #N.º de acceso.');
+function paintHist(recs,auto){
+ const g=new Map();recs.forEach(x=>{const k=pkey(x);if(!g.has(k))g.set(k,[]);g.get(k).push(x)});view='h';
+ list.replaceChildren(auto?hint():null,$('div',{class:'pt'},$('b',{},auto?'Recientes':'Tu historial'),'Pacientes que abriste en Synapse'+(auto?'':', del más reciente al más antiguo')),...[...g.values()].map(rs=>{const x=rs[0];
+  return $('div',{class:'card'},$('div',{class:'hd',on:{click:()=>{setQ(x.externalPatientID||x.patientFullName||'');run()}}},
+   $('div',{},$('div',{class:'desc'},x.patientFullName||'(sin nombre)'),$('div',{class:'meta'},(x.externalPatientID?x.externalPatientID+' · ':'')+'visto '+fdate(x.last_display_timestamp||x.displayTimestamp).split(' ')[0]+' · '+(x.procedureDescription||x.procedureModality||'')))))}));
+ list.scrollTop=0}
+// auto: inicio sin búsqueda. Con caché fresca se pinta al instante y no se pide nada; si falla queda el texto de ayuda, sin error.
+async function histShow(auto){
+ const g=++gen;chips.replaceChildren();const c=histCache();
+ if(c)paintHist(c,auto);else{view='';if(auto)list.replaceChildren($('div',{class:'msg'},HELP));else msg('Cargando tu historial…')}
+ if(c&&auto)return;
+ try{const recs=await histFetch();if(g!=gen)return;
+  if(!recs.length){if(!auto)msg('Tu historial en Synapse está vacío.');return}
+  paintHist(recs,auto)}
+ catch(e){if(g!=gen||auto||c)return;msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
 }
-function msg(t,err){list.replaceChildren($('div',{class:'msg'+(err?' err':'')},t))}
+function startView(){gen++;allRows=[];rows=[];curQ='';openE='';cards.clear();try{sessionStorage.removeItem('kyl_rut');sessionStorage.removeItem('kyl_res')}catch(e){}histShow(true)}
+function msg(t,err){view='';list.replaceChildren($('div',{class:'msg'+(err?' err':'')},t))}
 function renderChips(){const mods=['Todas',...new Set(rows.map(r=>r.procedureModality||'?'))];chips.replaceChildren(...mods.map(m=>$('button',{class:'chip'+(m==modSel?' on':''),on:{click:()=>{modSel=m;renderChips();renderList()}}},m+(m=='Todas'?' ('+rows.length+')':''))))}
 let allRows=[];
 const pkey=r=>r.patientUUID||r.externalPatientID||r.patientFullName;
 function renderPatients(){
  const g=new Map();allRows.forEach(r=>{const k=pkey(r);if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
- chips.replaceChildren();
+ chips.replaceChildren();view='p';openE='';
  list.replaceChildren($('div',{class:'pt'},$('b',{},g.size+' pacientes'),'Elige uno'),...[...g.values()].map(rs=>{const r=rs[0];
   return $('div',{class:'card'},$('div',{class:'hd',on:{click:()=>{rows=rs;modSel='Todas';renderChips();renderList()}}},
    $('div',{},$('div',{class:'desc'},r.patientFullName||'(sin nombre)'),$('div',{class:'meta'},(r.externalPatientID||'')+' · '+rs.length+' estudio(s) · último '+fdate(r.displayTimestamp).split(' ')[0]))))}));
@@ -576,21 +614,66 @@ function renderPatients(){
 }
 function renderList(){
  const sel=rows.filter(r=>modSel=='Todas'||r.procedureModality==modSel);
- const p=rows[0];
+ const p=rows[0];view='s';
  const multi=new Set(allRows.map(pkey)).size>1;
  list.replaceChildren(...(multi?[$('button',{class:'chip',style:'margin:0 4px 8px',on:{click:renderPatients}},'← Pacientes')]:[]),$('div',{class:'pt'},$('b',{},p.patientFullName||''),(p.externalPatientID?p.externalPatientID+' · ':'')+sel.length+' estudio(s)'),...sel.map(card));
- list.scrollTop=0;
+ list.scrollTop=0;{const oc=list.querySelector('.card.open');openE=oc?oc.dataset.e:''}
 }
+// Estado de la vista (para volver del visor sin esperar): sessionStorage kyl_res, 30 min, ≤300 filas, sin texto de informes.
+const openH=()=>{const c=openE&&[...list.querySelectorAll('.card.open')].find(x=>x.dataset.e==openE);return c?c.querySelector('.rep').offsetHeight:0};
+function saveRes(){
+ try{if(!curQ||(view!='p'&&view!='s')||!allRows.length||allRows.length>300){sessionStorage.removeItem('kyl_res');return}
+  sessionStorage.setItem('kyl_res',JSON.stringify({t:Date.now(),u:USER,q:curQ,rows:allRows.map(r=>slim(r,RF)),v:view,pk:view=='s'&&rows[0]?pkey(rows[0]):'',mod:modSel,sc:list.scrollTop,open:openE||'',rh:openH(),last:lastEUID||''}))}catch(e){}
+}
+const sigOf=a=>a.map(r=>r.instanceEUID+':'+r.reportStatusCode+':'+r.studyImageCount).join('|');
+function paint(S){
+ const sub=S.v=='s'?allRows.filter(r=>pkey(r)==S.pk):[];
+ if(sub.length||new Set(allRows.map(pkey)).size<2){rows=sub.length?sub:allRows;modSel=S.mod&&(S.mod=='Todas'||rows.some(r=>r.procedureModality==S.mod))?S.mod:'Todas';renderChips();renderList()}
+ else{rows=allRows;renderPatients()}
+ list.scrollTop=S.sc||0;
+ if(S.open){const c=[...list.querySelectorAll('.card')].find(x=>x.dataset.e==S.open);if(c){if(!c.classList.contains('open')){if(S.rh)c.querySelector('.rep').style.minHeight=S.rh+'px';c.querySelector('.hd').click()}openE=S.open;list.scrollTop=S.sc||0}}
+}
+const getRows=q=>{if(/^#/.test(q)){const a=accOk(q.slice(1));return a?searchAcc(a):Promise.resolve([])}return isRut(q)?search(q):searchName(q)};
+// Búsqueda real tras pintar desde la caché: solo repinta si cambió algo, conservando posición, filtro y tarjeta abierta.
+async function bgRefresh(q){const g=gen;
+ try{const nr=await getRows(q);if(g!=gen||sigOf(nr)==sigOf(allRows))return;
+  const S={v:view,pk:view=='s'&&rows[0]?pkey(rows[0]):'',mod:modSel,sc:list.scrollTop,open:openE};
+  allRows=nr;if(!nr.length){chips.replaceChildren();msg('Sin estudios para esa búsqueda.');return}
+  paint(S);saveRes()}catch(e){}}
+function restore(q){
+ let c;try{c=JSON.parse(sessionStorage.getItem('kyl_res')||'null')}catch(e){return false}
+ if(!c||c.u!==USER||c.q!==q||!(Date.now()-c.t<18e5)||!Array.isArray(c.rows)||!c.rows.length||c.rows.length>300)return false;
+ try{T.mark('cache');curQ=q;setQ(q);allRows=c.rows;lastEUID=c.last||'';
+  paint({v:c.v,pk:c.pk,mod:c.mod,sc:c.sc,open:c.open,rh:c.rh});T.measure('lista desde la caché','cache',allRows.length+' estudio(s)')}
+ catch(e){return false}
+ bgRefresh(q);return true}
+const ico=()=>{const N='http://www.w3.org/2000/svg',s=document.createElementNS(N,'svg');[['viewBox','0 0 24 24'],['fill','none'],['stroke','currentColor'],['stroke-width','2'],['stroke-linecap','round'],['stroke-linejoin','round']].forEach(([k,v])=>s.setAttribute(k,v));
+ [['rect',{x:3,y:4,width:18,height:16,rx:2}],['circle',{cx:9,cy:10,r:1.8}],['path',{d:'M21 16l-5-5-8 9'}]].forEach(([t,a])=>{const e=document.createElementNS(N,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)});return s};
+function note(c,t){const n=c.querySelector('.nt');n.textContent=t;n.style.display=t?'':'none';clearTimeout(n._t);if(t)n._t=setTimeout(()=>note(c,''),7000)}
+function markLast(e){lastEUID=e;list.querySelectorAll('.card').forEach(c=>c.classList.toggle('last',c.dataset.e==e))}
+// Informe: títulos de sección («HALLAZGOS:») en negrita y bloque de IMPRESIÓN/CONCLUSIÓN resaltado; todo como nodos de texto.
+const SEC=/^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ0-9 \/().,\-]{2,48}:)(.*)$/,IMP=/^(IMPRESI[OÓ]N|CONCLUSI[OÓ]N|CONCLUSIONES)/;
+function fmt(t){const root=$('div',{class:'rt'});let cur=root;
+ t.split('\n').forEach(l=>{const m=SEC.exec(l);if(m){cur=root;if(IMP.test(m[1])){cur=$('div',{class:'imp'});root.append(cur)}}
+  cur.append(l.trim()?$('div',{},...(m?[$('b',{},m[1]),m[2]]:[l])):$('div',{class:'bl'}))});
+ return root}
 function card(r){
+ const k=r.instanceEUID+'|'+r.reportStatusCode+'|'+r.studyImageCount;let c=cards.get(k);
+ if(c){c.classList.toggle('last',r.instanceEUID==lastEUID);return c}
  const rep=$('div',{class:'rep'});let loaded=false;
- const informed=r.reportStatusCode==30;
- const c=$('div',{class:'card'},
-  $('div',{class:'hd',on:{click:async()=>{c.classList.toggle('open');if(c.classList.contains('open')&&!loaded){loaded=true;if(!informed){rep.replaceChildren('Sin informe todavía.',acts(r));return}rep.textContent='Cargando informe…';try{rep.replaceChildren(await report(r.instanceEUID,r.dataSource),acts(r))}catch(e){loaded=false;rep.replaceChildren($('span',{class:'err'},e.message))}}}}},
+ const informed=r.reportStatusCode==30,nf={set textContent(t){note(c,t)}};
+ c=$('div',{class:'card'+(r.instanceEUID==lastEUID?' last':''),'data-e':r.instanceEUID},
+  $('div',{class:'hd',on:{click:async()=>{c.classList.toggle('open');const op=c.classList.contains('open');if(op)openE=r.instanceEUID;else if(openE==r.instanceEUID)openE='';
+   if(op&&!loaded){loaded=true;if(!informed){rep.replaceChildren($('div',{class:'rt'},'Sin informe todavía.'),acts(r,null,nf));return}
+    rep.replaceChildren($('div',{class:'rt'},'Cargando informe…'));
+    try{const t=await report(r.instanceEUID,r.dataSource);rep.replaceChildren(fmt(t),acts(r,t,nf))}catch(e){loaded=false;rep.replaceChildren($('span',{class:'err'},e.message))}rep.style.minHeight=''}}}},
    $('div',{class:'mod'},r.procedureModality||'?'),
    $('div',{},$('div',{class:'desc'},r.procedureDescription||'(sin descripción)'),
-    $('div',{class:'meta'},fdate(r.displayTimestamp)+' · '+(r.studyImageCount||0)+' imágenes · ',$('span',{class:informed?'ok':'no'},informed?'Informado':'Sin informe')))),
+    $('div',{class:'meta mt'},$('span',{},fdate(r.displayTimestamp)),$('span',{},(r.studyImageCount||0)+((r.studyImageCount||0)==1?' imagen':' imágenes')),$('span',{class:informed?'ok':'no'},informed?'Informado':'Sin informe')),
+    $('div',{class:'nt',style:'display:none'})),
+   (r.studyImageCount||0)>0?$('button',{class:'im','aria-label':'Ver imágenes',on:{click:e=>{e.stopPropagation();openImgs(r,nf)}}},ico()):null),
   rep);
- return c;
+ cards.set(k,c);return c;
 }
 function studyCtx(r){
  const ds=r.dataSource||'SJDPACS',LID='/Synapse/All Studies',N='_NO_BROADCAST';
@@ -620,8 +703,10 @@ function openImgs(r,btn){
  T.mark('abrir');
  const w=window.__KYL_APP?null:window.open('about:blank','smviewer');
  if(!window.__KYL_APP&&!w){btn.textContent='Chrome bloqueó la pestaña: permite ventanas emergentes';return}
+ markLast(r.instanceEUID);
  if(allRows.some(x=>x.instanceEUID==r.instanceEUID))saveList(r);
- studyCtx(r).then(()=>{T.measure('abrir: contexto del estudio','abrir');
+ const sp=studyCtx(r);saveRes();
+ sp.then(()=>{T.measure('abrir: contexto del estudio','abrir');
   if(window.__KYL_APP){location.href='/ImageViewer/layout';return}
   const d0=w.document;w.location.href='/ImageViewer/layout';
   // El puente de «unload» va apenas aparece el documento nuevo del visor (antes que Synapse registre sus handlers, si se
@@ -633,29 +718,28 @@ function openImgs(r,btn){
   const iv=setInterval(()=>{k++;try{if(w.closed||k>240){clearInterval(iv);return}const d=w.document;if(d.body&&d.querySelector('.TileView_IV')&&!w.__SMV&&w.location.pathname.indexOf('/ImageViewer/')==0){const s=d.createElement('script');s.textContent=code;d.body.append(s);s.remove();clearInterval(iv)}}catch(e){}},500);
  });
 }
-function acts(r){
+function acts(r,t,nf){
  const b=[];
- if((r.studyImageCount||0)>0)b.push($('button',{class:'btn img',on:{click:e=>{e.stopPropagation();openImgs(r,e.target)}}},'Ver imágenes'));
- b.push($('button',{class:'btn',on:{click:e=>{e.stopPropagation();const t=e.target.closest('.rep').firstChild;navigator.clipboard&&navigator.clipboard.writeText(t.textContent||'');e.target.textContent='Copiado'}}},'Copiar informe'));
+ if((r.studyImageCount||0)>0)b.push($('button',{class:'btn img',on:{click:e=>{e.stopPropagation();openImgs(r,nf)}}},'Ver imágenes'));
+ if(t&&t!='(Informe vacío)')b.push($('button',{class:'btn',on:{click:e=>{e.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText(t);e.target.textContent='Copiado'}}},'Copiar informe'));
  return $('div',{class:'acts'},b)}
 async function run(){
- const v=inp.value.trim();if(!v)return;if(/^#/.test(v))return runAcc(v.slice(1),false);inp.blur();msg('Buscando…');try{sessionStorage.setItem('kyl_rut',v)}catch(e){}T.mark('buscar');
- try{const byRut=isRut(v);allRows=byRut?await search(v):await searchName(v);rows=allRows;modSel='Todas';T.measure('lista','buscar',(byRut?'RUT':'nombre')+' · '+rows.length+' estudio(s)');
+ const v=inp.value.trim();if(!v)return;if(/^#/.test(v))return runAcc(v.slice(1),false);const g=++gen;inp.blur();msg('Buscando…');curQ=v;cards.clear();openE='';try{sessionStorage.setItem('kyl_rut',v)}catch(e){}T.mark('buscar');
+ try{const byRut=isRut(v),nr=byRut?await search(v):await searchName(v);if(g!=gen)return;allRows=nr;rows=allRows;modSel='Todas';T.measure('lista','buscar',(byRut?'RUT':'nombre')+' · '+rows.length+' estudio(s)');
   if(!rows.length){chips.replaceChildren();msg(byRut?'Sin estudios para ese RUT.':'Sin pacientes con ese nombre. Escríbelo como Apellido Paterno Apellido Materno, Nombres.');return}
-  if(new Set(allRows.map(pkey)).size>1){renderPatients();return}
-  renderChips();renderList()}
- catch(e){chips.replaceChildren();msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
+  if(new Set(allRows.map(pkey)).size>1)renderPatients();else{renderChips();renderList()}
+  saveRes()}
+ catch(e){if(g!=gen)return;chips.replaceChildren();msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
 }
 async function runAcc(raw,auto){
  const a=accOk(raw);
  if(!a){accDone();chips.replaceChildren();msg('Número de acceso no válido: solo letras y dígitos, hasta 32.',true);return}
- inp.value='#'+a;inp.blur();msg('Buscando el N.º de acceso '+a+'…');try{sessionStorage.setItem('kyl_rut','#'+a)}catch(e){}T.mark('buscar');
- try{allRows=await searchAcc(a);rows=allRows;modSel='Todas';accDone();T.measure('lista','buscar','acceso · '+rows.length+' estudio(s)');
+ const g=++gen;setQ('#'+a);curQ='#'+a;cards.clear();openE='';inp.blur();msg('Buscando el N.º de acceso '+a+'…');try{sessionStorage.setItem('kyl_rut','#'+a)}catch(e){}T.mark('buscar');
+ try{const nr=await searchAcc(a);accDone();if(g!=gen)return;allRows=nr;rows=allRows;modSel='Todas';T.measure('lista','buscar','acceso · '+rows.length+' estudio(s)');
   if(!rows.length){chips.replaceChildren();msg('Sin estudios con el N.º de acceso '+a+'.');return}
-  if(new Set(allRows.map(pkey)).size>1){renderPatients();return}
-  renderChips();renderList();
-  if(auto&&rows.length==1)openOne(rows[0])}
- catch(e){const ses=/JSON|HTTP 40/.test(e.message);if(!ses)accDone();chips.replaceChildren();msg(ses?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
+  if(new Set(allRows.map(pkey)).size>1)renderPatients();else{renderChips();renderList();saveRes();if(auto&&rows.length==1)openOne(rows[0])}
+  if(view=='p')saveRes()}
+ catch(e){const ses=/JSON|HTTP 40/.test(e.message);if(!ses)accDone();if(g!=gen)return;chips.replaceChildren();msg(ses?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
 }
 // Un solo estudio: en la app abre el visor directo; en el navegador (marcador) abre su tarjeta, porque Chrome bloquea
 // una pestaña nueva que no sale de un toque: queda a un toque de «Ver imágenes».
@@ -667,7 +751,7 @@ function checkAcc(){const a=takeAcc();if(a==null)return false;runAcc(a,true);ret
 addEventListener('hashchange',()=>{if(!/kylapse-acceso=/.test(location.hash))return;if(!root.isConnected)open();else checkAcc()});
 goBtn.onclick=run;inp.addEventListener('keydown',e=>{if(e.key=='Enter')run()});
 let vp=document.querySelector('meta[name=viewport]'),vpOld=vp&&vp.content;
-const reo=$('button',{style:'position:fixed;right:12px;bottom:14px;z-index:2147483600;font:300 15px Roboto,Arial,sans-serif;letter-spacing:2px;padding:10px 16px;border-radius:20px;border:0;background:#38946D;color:#FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,.4)',on:{click:()=>{reo.remove();open()}}},'KYL',$('span',{style:'color:#ED1A3A;font-weight:700'},'A'),'PSE');
+const reo=$('button',{style:'position:fixed;right:12px;bottom:14px;z-index:2147483600;font:300 15px Roboto,Arial,sans-serif;letter-spacing:2px;padding:10px 16px;border-radius:20px;border:0;background:#2E7D5B;color:#FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,.4)',on:{click:()=>{reo.remove();open()}}},'KYL',$('span',{style:'color:#ED1A3A;font-weight:700'},'A'),'PSE');
 let entered=0;
 function fit(){const sw=(screen&&screen.width)||innerWidth,z=innerWidth/sw;root.style.zoom=z>1.15?String(z):''}
 addEventListener('resize',()=>{if(root.isConnected)fit()});
@@ -681,7 +765,7 @@ function avisoApp(){if(root.querySelector('.updapp'))return;
  const box=$('div',{class:'updapp'},'Hay una versión nueva de la app de Kylapse que evita que al abrir un examen aparezca el anterior. Bájala e instálala encima de esta: ',
   $('a',{href:APK,on:{click:tarde}},'Descargar'),$('button',{class:'upd',on:{click:tarde}},'Más tarde'));
  root.querySelector('.top').append(box)}
-function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();if(!entered){entered=1;T.measure('entrar: página → buscador')}avisoApp();if(checkAcc())return;let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){inp.value=last;run()}else setTimeout(()=>inp.focus(),50)}
+function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();if(!entered){entered=1;T.measure('entrar: página → buscador')}avisoApp();if(checkAcc())return;let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){if(!restore(last)){setQ(last);run()}}else{if(!last&&!rows.length&&!ini){ini=1;startView()}setTimeout(()=>inp.focus(),50)}}
 function close(){root.remove();document.documentElement.style.overflow='';if(vpOld!=null)vp.content=vpOld;if(window.__KYL_APP)document.body.append(reo)}
 window.__SM={open,close,search,acc:()=>{if(!root.isConnected)open();else checkAcc()}};window.__SMopen=r=>openImgs(r,{textContent:''});open();
 })();
