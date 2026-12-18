@@ -21,7 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 HERE = REPO
 KB = 300  # tamaño de cada corte que entrega el wado simulado
-STATE = {'picker': 'shown', 'lento': 0}
+STATE = {'picker': 'shown', 'lento': 0, 'menu': 0, 'tiles': 1}
 PNG_CABEZA = bytes.fromhex('89504e470d0a1a0a')
 
 VIEWER = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>IV</title>
@@ -32,10 +32,10 @@ VIEWER = r"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>IV</title>
 </style></head><body>
 <button title="Distribución de página" id="laybtn">▦</button>
 <div id="picker" class="SP_StudyContainer_L"><div class="SP_StudyRow_L" id="row"></div></div>
-<div class="TileView_IV" tabindex="0"><canvas width="300" height="300"></canvas></div>
+<div class="TileView_IV" tabindex="0"><canvas width="300" height="300"></canvas></div>__EXTRA__
 <script>
 var MODE='__MODE__';
-window.LOG=[];window.__dropped=null;var dragDesc=null;
+window.LOG=[];window.ACTS=[];window.KEYS=[];window.__dropped=null;var dragDesc=null;
 window.__aviso=function(botones,oculto){var m=document.createElement('div');m.className=oculto?'modal':'modal in';m.setAttribute('role','dialog');if(oculto)m.style.display='none';
   m.innerHTML='<div class="modal-body">Aviso de prueba</div>';botones.forEach(function(t){var b=document.createElement('button');b.textContent=t;b.onclick=function(){LOG.push('clic '+t);m.remove()};m.appendChild(b)});document.body.appendChild(m);return m};
 var picker=document.getElementById('picker');
@@ -56,12 +56,12 @@ document.addEventListener('dragstart',function(e){var c=e.target.closest('.SP_Th
 document.querySelector('.TileView_IV canvas').addEventListener('drop',function(){window.__dropped=dragDesc;window.__tDrop=performance.now();LOG.push('drop '+dragDesc)});
 window.__mouse=0;window.__flecha=0;var tv=document.querySelector('.TileView_IV');
 tv.addEventListener('mousedown',function(){window.__mouse++},true);
-tv.addEventListener('keydown',function(e){if(e.key==='ArrowDown'||e.key==='ArrowUp')window.__flecha++},true);
+tv.addEventListener('keydown',function(e){KEYS.push(e.code);if(e.key==='ArrowDown'||e.key==='ArrowUp')window.__flecha++},true);
 document.getElementById('laybtn').addEventListener('click',function(){
   if(document.getElementById('1x1'))return;var m=document.createElement('div');m.className='modal in';
   ['1x1','2x1','1x2','1x3'].forEach(function(id){var b=document.createElement('button');b.id=id;b.textContent=id;b.onclick=function(){LOG.push('layout '+id);window.__layout=id;m.remove()};m.appendChild(b)});
   document.body.appendChild(m)});
-window.fujifilm={synapse:{viewer:{ViewerHost:{instance:{executeActionByType:function(a){LOG.push('act '+a);
+window.fujifilm={synapse:{viewer:{ViewerHost:{instance:{executeActionByType:function(a,p){LOG.push('act '+a);ACTS.push(a+(p?' '+p:''));
   if(a==='SeriesPickerToggle')setPicker(picker.style.display==='none');
   if(a==='Tile1up')window.__tile1=(window.__tile1||0)+1;return true}}}}}};
 </script></body></html>"""
@@ -112,10 +112,23 @@ class H(http.server.SimpleHTTPRequestHandler):
                 time.sleep(STATE['lento'] / 1000)
             return self._send(200, PNG_CABEZA + b'\0' * (KB * 1024), 'image/png')
         if u.path.startswith('/ImageViewer/'):
-            return self._send(200, VIEWER.replace('__MODE__', STATE['picker']), pp='unload=(self)')
+            extra = ''
+            if STATE['tiles'] > 1:  # segundo cuadro: el primero pasa a la mitad izquierda
+                extra += ('<div class="TileView_IV b" tabindex="0"><canvas width="300" height="300"></canvas></div>'
+                          '<style>.TileView_IV{right:50%}.TileView_IV.b{left:50%;right:0}</style>')
+            if STATE['menu']:  # menú contextual de Synapse con ventanas predefinidas
+                extra += ('<ul class="dropdown-context ImageArea" style="display:none">'
+                          + ''.join(f'<li class="TP_{i}" action="ImgPresetSpecific" parameters="{n}"><span>{n}</span>'
+                                    f'<span class="floatRight_shortcut">{i} (Num)</span></li>'
+                                    for i, n in enumerate(['Cerebro', 'Hueso', 'Pulmón', 'Abdomen']))
+                          + '</ul>')
+            return self._send(200, VIEWER.replace('__MODE__', STATE['picker']).replace('__EXTRA__', extra), pp='unload=(self)')
         if u.path == '/control':
             if 'picker' in q:
                 STATE['picker'] = q['picker'][0]
+            for k in ('menu', 'tiles'):
+                if k in q:
+                    STATE[k] = int(q[k][0])
             if 'lento' in q:
                 STATE['lento'] = int(q['lento'][0])
             return self._send(200, json.dumps(STATE), 'application/json')
