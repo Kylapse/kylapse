@@ -1,6 +1,6 @@
 (()=>{
 // Súbela en cada publicación (la app guarda sm.js con esta versión). Generar sm.js: npx terser sm.src.js -c -m -o sm.js
-window.__KYL_VER='2026.12.17.5';const VERSION=window.__KYL_VER;
+window.__KYL_VER='2026.12.18.1';const VERSION=window.__KYL_VER;
 // Tiempos locales (performance.mark/measure): solo en memoria y en la consola (nivel detallado). Nunca se envían ni se guardan.
 // Debe bastarse a sí misma: se copia como texto a la pestaña del visor.
 function timing(){if(window.__KYL_T)return window.__KYL_T;
@@ -72,7 +72,7 @@ function salidaSynapse(){const W=window;if(W.__KYL_SAL)return W.__KYL_SAL;let on
 function viewerTools(){
  if(window.__SMV){window.__SMV.show();return}
  const T=window.__KYL_T,tm=f=>{try{if(T)f(T)}catch(e){}},pnow=()=>window.performance&&performance.now?performance.now():Date.now();
- const D=document,S=Math.max(1,Math.min(3,innerWidth/((screen&&screen.width)||innerWidth)));
+ const D=document,calcS=()=>{const sw=(screen&&screen.width)||0,sh=(screen&&screen.height)||0,m=sw&&sh?Math.min(sw,sh):0;return Math.max(1,Math.min(3,m?Math.min(innerWidth,innerHeight)/m:1))};let S=calcS();
  let tile=null;const errs=[];const _ep=errs.push;errs.push=function(){const r=_ep.apply(errs,arguments);if(errs.length>40)errs.splice(0,errs.length-40);return r};
  addEventListener('error',e=>{const t=e.target,u=t&&t!==window&&String(t.src||'');if(u&&/\/ImageViewer\/[^?]*\.js/i.test(u)){let n=0;try{n=+sessionStorage.getItem('kyl_rl')||0}catch(x){}
   if(n<3){try{sessionStorage.setItem('kyl_rl',n+1)}catch(x){}setTimeout(()=>{try{panel.replaceChildren();const h=D.createElement('div');h.className='h';h.textContent='Se cortó la descarga del visor. Reintentando ('+(n+1)+'/3)…';panel.append(h);panel.style.display='flex'}catch(x){}setTimeout(()=>location.reload(),1200)},300)}}},true);
@@ -104,8 +104,15 @@ function viewerTools(){
  const panel=D.createElement('div');panel.id='smvser';
   const act=(a,p)=>{try{fujifilm.synapse.viewer.ViewerHost.instance.executeActionByType(a,p);return true}catch(e){return false}};
   const hideP=()=>{panel.style.display='none';panel.dataset.k=''};
-  const showP=()=>{panel.style.bottom=(bar.offsetHeight+8)+'px';panel.style.display='flex'};
-  const pick=(k,items)=>{if(panel.style.display=='flex'&&panel.dataset.k==k){hideP();return}panel.replaceChildren();panel.dataset.k=k;
+  const land=()=>innerWidth>innerHeight;
+  // vertical: el panel sobre la barra; horizontal: junto a la barra (a la izquierda), con el CSS
+  const place=()=>{panel.style.bottom=land()?'':(bar.offsetHeight+8)+'px'};
+  const showP=()=>{place();panel.style.display='flex'};
+  const winRow=D.createElement('div');winRow.id='smvwin';let winB=null,lastWin='';
+  const hideW=()=>{if(winRow.style.display=='flex'){winRow.style.display='none';if(winB)winB.classList.remove('on')}};
+  const placeW=()=>{winRow.style.bottom=land()?'':(bar.offsetHeight+6)+'px'};
+  const multi=()=>{let n=0;for(const t of D.querySelectorAll('.TileView_IV'))if(vis(t)&&++n>1)return true;return false};
+  const pick=(k,items)=>{if(panel.style.display=='flex'&&panel.dataset.k==k){hideP();return}hideW();panel.replaceChildren();panel.dataset.k=k;
    items.forEach(([t,fn,ic,col])=>{if(!fn){const h=D.createElement('div');h.className='h';h.textContent=t;panel.append(h);return}
     const b=D.createElement('button');if(ic)b.innerHTML=ic;b.append(t);if(col)b.style.color=col;b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();hideP();fn()});panel.append(b)});showP()};
   const svg=r=>'<svg viewBox="0 0 22 16" width="1.4em" height="1em" style="vertical-align:-.15em;margin-right:.5em" fill="none" stroke="currentColor" stroke-width="1.8">'+r+'</svg>';
@@ -114,12 +121,17 @@ function viewerTools(){
   const I4=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M1 5.7h20M1 10.3h20"/>'),I5=svg('<rect x="1" y="1" width="20" height="14" rx="1.5"/><path d="M7.7 1v14M14.3 1v14"/>');
   const openLayout=()=>pick('lay',[['1 imagen',()=>layout('1x1').then(()=>setTimeout(()=>act('Tile1up'),400)),I1],['2 imágenes, una sobre otra',()=>layout('2x1'),I2],['2 imágenes, lado a lado',()=>layout('1x2'),I3],['3 imágenes, lado a lado',()=>layout('1x3'),I5]]);
   const KEYS=[['Bone','Numpad0','0',96],['Abdomen','Numpad1','1',97],['Lung','Numpad2','2',98]];
-  const openWin=()=>{const m=D.querySelector('ul.dropdown-context.ImageArea');let api=false;try{api=!!fujifilm.synapse.viewer.ViewerHost.instance}catch(e){}
+  const openWin=()=>{if(winRow.style.display=='flex'){hideW();return}hideP();const m=D.querySelector('ul.dropdown-context.ImageArea');let api=false;try{api=!!fujifilm.synapse.viewer.ViewerHost.instance}catch(e){}
    const items=[];if(m&&api){const seen=new Set();m.querySelectorAll('li[class^=TP_]').forEach(li=>{const a=li.getAttribute('action'),p=li.getAttribute('parameters');if(a!='ImgPresetSpecific'||!p)return;
      const sp=[...li.querySelectorAll('span')].filter(x=>!/cm-icon|shortcut/.test(x.className)).map(x=>x.textContent.trim()).find(Boolean);const sc=li.querySelector('.floatRight_shortcut');
      const n=(sp||li.textContent).replace(/\s+/g,' ').trim();if(!n||seen.has(n))return;seen.add(n);items.push([n+(sc&&/\d/.test(sc.textContent)?'  ·  '+sc.textContent.trim().split(' ')[0]:''),()=>act(a,p)])})}
    if(!items.length)KEYS.forEach(([n,c,k,kc])=>items.push([n,()=>key(c,k,kc)]));
-   items.unshift(['Toca primero la imagen que quieres cambiar']);items.push(['Inicial',()=>{if(!(api&&act('Revert')))key('Numpad9','9',105)}]);pick('win',items)};
+   items.push(['Inicial',()=>{if(!(api&&act('Revert')))key('Numpad9','9',105)}]);
+   // fila horizontal que queda abierta: cada toque aplica la ventana y deja marcada la última
+   winRow.replaceChildren();if(multi()){const h=D.createElement('div');h.className='h';h.textContent='Toca primero la imagen que quieres cambiar';winRow.append(h)}
+   items.forEach(([t,fn])=>{const b=D.createElement('button');b.textContent=t;if(t===lastWin)b.className='on';
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const o=winRow.querySelector('button.on');if(o)o.classList.remove('on');b.classList.add('on');lastWin=t;fn()});winRow.append(b)});
+   winRow.style.display='flex';winRow.scrollLeft=0;placeW();if(winB)winB.classList.add('on')};
   const goStudy=it=>{try{if(window.opener&&!window.opener.closed&&window.opener.__SMopen){window.opener.__SMopen(it);return}}catch(e){}
    // en la pestaña del visor (marcador) studyCtx llega como window.__KYL_SC: sm.js minificado le cambia el nombre
    const sc=window.__KYL_SC||(typeof studyCtx=='function'?studyCtx:null);
@@ -128,24 +140,27 @@ function viewerTools(){
   const openExams=()=>{let l=null;try{l=JSON.parse(localStorage.getItem('kyl_list')||'null')}catch(e){}
    if(!l||!l.items||!l.items.length){pick('exa',[['No tengo la lista de exámenes de este paciente. Ábrelo desde la búsqueda de Kylapse.']]);return}
    pick('exa',[[(l.name||'Paciente')+' · '+l.items.length+' examen(es) con imágenes'],...l.items.map(it=>[(it.instanceEUID==l.cur?'● ':'')+it.fecha+' · '+(it.procedureModality||'')+' · '+(it.procedureDescription||'')+' ('+it.studyImageCount+')',()=>{if(it.instanceEUID!=l.cur)goStudy(it)},0,it.instanceEUID==l.cur?'#E9E4A6':0])])};
-  const openAxis=()=>pick('eje',[['Toca primero la imagen que quieres cambiar'],['Axial',()=>plane('Axial')],['Sagital',()=>plane('Sagittal')],['Coronal',()=>plane('Coronal')]]);
+  const openAxis=()=>pick('eje',[...(multi()?[['Toca primero la imagen que quieres cambiar']]:[]),['Axial',()=>plane('Axial')],['Sagital',()=>plane('Sagittal')],['Coronal',()=>plane('Coronal')]]);
   const pickerShown=()=>[...D.querySelectorAll('.SP_ThumbnailCell_L')].some(c=>c.offsetParent);let pickTemp=false;
   const showPicker=async()=>{if(pickerShown())return false;act('SeriesPickerToggle');for(let i=0;i<20&&!pickerShown();i++)await new Promise(r=>setTimeout(r,150));return true};
   const hidePicker=()=>{if(pickerShown())act('SeriesPickerToggle')};
-  const openSeries=async()=>{if(panel.style.display=='flex'&&panel.dataset.k=='ser'){hideP();if(pickTemp){pickTemp=false;hidePicker()}return}panel.dataset.k='ser';
+  let lastSer=null; // última serie que Kylapse puso: {d: descripción, g: grupo de estudio, i: posición en el grupo}; Synapse no dice cuál hay en pantalla
+  const openSeries=async()=>{if(panel.style.display=='flex'&&panel.dataset.k=='ser'){hideP();if(pickTemp){pickTemp=false;hidePicker()}return}hideW();panel.dataset.k='ser';
   if(await showPicker())pickTemp=true;
   const all=[...D.querySelectorAll('.SP_ThumbnailCell_L')].filter(c=>c.offsetParent&&c.querySelector('[draggable=true]')&&c.querySelector('.SP_DescriptionText'));
   const groups=new Map();all.forEach(c=>{const g=c.closest('.SP_StudyRow_L,.SP_StudyContainer_L')||D.body;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(c)});
   const rows=[...groups.keys()];panel.replaceChildren();
   rows.forEach((row,ri)=>{const cells=groups.get(row);if(!cells.length)return;
    if(rows.length>1){const h=D.createElement('div');h.className='h';h.textContent=ri==0?'Estudio actual':'Estudio previo '+ri;panel.append(h)}
-   cells.forEach(c=>{const d=c.querySelector('.SP_DescriptionText').textContent.trim();if(/^Marcadores$/i.test(d))return;const b=D.createElement('button');b.textContent=d;b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();hideP();dropSeries(c);if(pickTemp){pickTemp=false;setTimeout(hidePicker,1500)}});panel.append(b)})});
+   cells.forEach((c,ci)=>{const d=c.querySelector('.SP_DescriptionText').textContent.trim();if(/^Marcadores$/i.test(d))return;const b=D.createElement('button');
+    const es=lastSer&&lastSer.g==ri&&lastSer.d==d&&(lastSer.i==ci||cells.filter(x=>x.querySelector('.SP_DescriptionText').textContent.trim()==d).length==1);
+    b.textContent=(es?'● ':'')+d;if(es)b.style.color='#E9E4A6';b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();hideP();lastSer={d,g:ri,i:ci};dropSeries(c);if(pickTemp){pickTemp=false;setTimeout(hidePicker,1500)}});panel.append(b)})});
   if(!panel.children.length){const h=D.createElement('div');h.className='h';h.textContent='No encontré series';panel.append(h)}
   showP()};
  const SAFE=/^(cerrar|aceptar|ok|close|entendido)$/i,RISKY=/^(cancelar|no|s[ií]|si|guardar|eliminar|borrar|descartar|reintentar|salir|cerrar sesi[oó]n|yes)$/i;
  const DLG=/modal|dialog|popup|messagebox|msgbox|alert|notif|toast|bootbox/i;
  const dlgRoot=b=>{let p=b.parentElement;for(let i=0;i<10&&p&&p!==D.body;i++,p=p.parentElement){const c=String(p.className||'')+' '+(p.getAttribute('role')||'');if(DLG.test(c))return p}return null};
- const closeDlgs=()=>{for(const b of D.querySelectorAll('button,input[type=button],a.btn,.btn')){if(!b.offsetParent||b.closest('#smv,#smvser,#smvpill,#sm'))continue;const t=(b.textContent||b.value||'').trim();if(!SAFE.test(t))continue;
+ const closeDlgs=()=>{for(const b of D.querySelectorAll('button,input[type=button],a.btn,.btn')){if(!b.offsetParent||b.closest('#smv,#smvser,#smvwin,#smvpill,#smvcut,#sm'))continue;const t=(b.textContent||b.value||'').trim();if(!SAFE.test(t))continue;
    let r=dlgRoot(b);if(!r){let p=b.parentElement;for(let i=0;i<6&&p&&!/zoom/i.test(p.textContent);i++)p=p.parentElement;if(p&&/zoom/i.test(p.textContent))r=p}if(!r)continue;
    if([...r.querySelectorAll('button,input[type=button],a.btn,.btn')].some(x=>x!==b&&x.offsetParent&&RISKY.test((x.textContent||x.value||'').trim())))continue;
    const cb=[...r.querySelectorAll('input[type=checkbox]')].find(x=>!x.checked&&/no (volver a )?mostrar|don.t show/i.test((x.parentElement&&x.parentElement.textContent)||''));if(cb)cb.click();
@@ -154,7 +169,7 @@ function viewerTools(){
  // lo que obliga al navegador a recalcular la pantalla mientras se pasan cortes), y además cada 3 s por si un aviso
  // aparece solo con CSS.
  let tDlg=0;const revisarDlgs=()=>{if(!tDlg)tDlg=setTimeout(()=>{tDlg=0;try{closeDlgs()}catch(e){}},120)};
- const esNuestro=n=>n.closest&&n.closest('#smv,#smvser,#smvpill,#sm'),BTN='button,input[type=button],a.btn,.btn';
+ const esNuestro=n=>n.closest&&n.closest('#smv,#smvser,#smvwin,#smvpill,#smvcut,#sm'),BTN='button,input[type=button],a.btn,.btn';
  // lo barato primero: con una revisión ya agendada no se mira nada; texto y estilos de cualquier cosa que no sea aviso se saltan
  try{new MutationObserver(ms=>{if(tDlg)return;for(let j=0;j<ms.length;j++){const m=ms[j];
    if(m.type=='childList'){const a=m.addedNodes;for(let i=0;i<a.length;i++){const n=a[i];if(n.nodeType!==1)continue;
@@ -163,15 +178,30 @@ function viewerTools(){
   .observe(D.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']})}catch(e){}
  closeDlgs();setInterval(closeDlgs,3000);
  const px=v=>Math.round(v*S)+'px';
- const st=D.createElement('style');st.textContent=`#smv{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(13,26,25,.95);border-top:2px solid #76D7B5;padding:${px(6)};display:flex;flex-direction:column;gap:${px(6)};font-family:Roboto,Arial,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+ const st=D.createElement('style');
+ const css=()=>`#smv{position:fixed;left:0;right:0;bottom:0;z-index:2147483647;background:rgba(13,26,25,.95);border-top:2px solid #76D7B5;padding:${px(6)};display:flex;flex-direction:column;gap:${px(6)};font-family:Roboto,Arial,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #smv .r{display:flex;gap:${px(6)}}
-#smv button{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;font-size:${px(14)};font-weight:700;padding:${px(11)} 0;border-radius:${px(9)};border:1px solid #2E4140;background:#1B2929;color:#E6EEEC;touch-action:manipulation}
+#smv button{flex:1 1 0;min-width:0;min-height:${px(44)};white-space:nowrap;overflow:hidden;font-size:${px(14)};font-weight:700;padding:${px(8)} 0;border-radius:${px(9)};border:1px solid #2E4140;background:#1B2929;color:#E6EEEC;touch-action:manipulation}
 #smv button.p{color:#76D7B5;border-color:#76D7B5}
-#smv button:active,#smv button.on{background:#38946D;color:#FFFFFF;border-color:#76D7B5}
+#smv button:active,#smv button.on{background:#2E7D5B;color:#FFFFFF;border-color:#76D7B5}
 #smvser{position:fixed;left:${px(6)};right:${px(6)};bottom:${px(196)};max-height:55vh;overflow-y:auto;z-index:2147483647;background:rgba(13,26,25,.97);border:2px solid #76D7B5;border-radius:${px(12)};padding:${px(8)};display:none;flex-direction:column;gap:${px(6)};font-family:Roboto,Arial,sans-serif}
 #smvser .h{color:#9AB0AB;font-size:${px(13)};padding:${px(4)} ${px(2)} 0}
 #smvser button{font-size:${px(15)};font-weight:600;text-align:left;padding:${px(12)};border-radius:${px(9)};border:1px solid #2E4140;background:#1B2929;color:#E6EEEC}
-#smvpill{position:fixed;right:${px(8)};bottom:${px(8)};z-index:2147483647;font:700 ${px(15)} Roboto,Arial,sans-serif;padding:${px(10)} ${px(14)};border-radius:${px(20)};border:0;background:#38946D;color:#FFFFFF;display:none}`;
+#smvwin{position:fixed;left:${px(6)};right:${px(6)};bottom:${px(114)};height:${px(52)};box-sizing:border-box;z-index:2147483647;background:rgba(13,26,25,.97);border:1px solid #76D7B5;border-radius:${px(12)};padding:0 ${px(6)};display:none;align-items:center;gap:${px(6)};overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;font-family:Roboto,Arial,sans-serif}
+#smvwin::-webkit-scrollbar{display:none}
+#smvwin .h{flex:0 0 auto;max-width:${px(112)};color:#9AB0AB;font-size:${px(11)};line-height:1.15}
+#smvwin button{flex:0 0 auto;height:${px(40)};padding:0 ${px(12)};font-size:${px(14)};font-weight:600;white-space:nowrap;border-radius:${px(9)};border:1px solid #2E4140;background:#1B2929;color:#E6EEEC}
+#smvwin button.on{background:#2E7D5B;color:#FFFFFF;border-color:#76D7B5}
+#smvpill{position:fixed;right:${px(8)};bottom:${px(8)};z-index:2147483647;font:700 ${px(15)} Roboto,Arial,sans-serif;padding:${px(10)} ${px(14)};border-radius:${px(20)};border:0;background:#2E7D5B;color:#FFFFFF;display:none}
+@media (orientation:landscape){
+#smv{right:auto;top:0;box-sizing:border-box;width:${px(148)};border-top:0;border-right:2px solid #76D7B5;padding:${px(6)} ${px(6)} ${px(6)} max(${px(6)},env(safe-area-inset-left));display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,minmax(${px(44)},1fr));gap:${px(6)}}
+#smv .r{display:contents}
+#smv button{font-size:${px(12)};padding:0 ${px(1)}}
+#smv .r:last-child button:last-child{grid-column:1/-1}
+#smvser{left:${px(158)};right:auto;width:min(${px(360)},60vw);bottom:${px(6)};max-height:calc(100vh - ${px(12)})}
+#smvwin{left:${px(158)};right:15vw;bottom:${px(6)}}
+#smvpill{right:auto;left:${px(8)}}}`;
+ st.textContent=css();
  D.head.append(st);
  const bar=D.createElement('div');bar.id='smv';
  const pill=D.createElement('button');pill.id='smvpill';pill.textContent='Herramientas';
@@ -186,17 +216,43 @@ function viewerTools(){
  const openMed=()=>pick('med',[['Elige, toca la imagen y arrastra el dedo. Queda encendido hasta que lo apagues; mientras, los cortes se cambian con ▲▼.'],[(tool=='roi'?'● ':'')+'ROI',()=>setTool(tool=='roi'?null:'roi'),0,tool=='roi'?'#E9E4A6':0],[(tool=='rul'?'● ':'')+'Regla',()=>setTool(tool=='rul'?null:'rul'),0,tool=='rul'?'#E9E4A6':0],...(tool?[['Apagar',()=>setTool(null)]]:[])]);
  const medB=mk('Medir ▾','p',openMed);
  let lp=null;const fire=(ty,t,el)=>{const x=t.clientX,y=t.clientY;if(ty=='mousedown'||!lp)lp={x,y};const o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:t.screenX==null?x:t.screenX,screenY:t.screenY==null?y:t.screenY,button:0,buttons:ty=='mouseup'||ty=='click'?0:1,detail:1,movementX:x-lp.x,movementY:y-lp.y};lp={x,y};(el||D.elementFromPoint(x,y)||D.body).dispatchEvent(new MouseEvent(ty,o))};
- const onTile=(x,y)=>{const el=D.elementFromPoint(x,y);return el&&!el.closest('#smv,#smvser,#smvpill')&&el.closest('.TileView_IV')?el:null};
+ const onTile=(x,y)=>{const el=D.elementFromPoint(x,y);return el&&!el.closest('#smv,#smvser,#smvwin,#smvpill,#smvcut')&&el.closest('.TileView_IV')?el:null};
  const delAt=(x,y,el)=>{try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}const was=tool;if(was)key('Escape','Escape',27);
   setTimeout(()=>{const p={clientX:x,clientY:y};fire('mousemove',p,el);fire('mousedown',p,el);fire('mouseup',p,el);fire('click',p,el);
    setTimeout(()=>{key('Delete','Delete',46);if(was)setTimeout(()=>act(TOOLS[was][0]),80)},80)},60)};
  // borde derecho: deslizar arriba/abajo cambia de corte (con ROI o Regla encendida no: se mide en toda la imagen y los cortes van con ▲▼)
  let sc=null;
  const curFrame=()=>{try{const f=fujifilm.synapse.viewer.MainViewModel.getInstance().getTileInFocus().getParentFrame();const n=f.getFrameModel().getImageDataArray().length;return n>1?{f,n}:null}catch(e){return null}};
+ // Indicador de corte: franja fina en el borde derecho de la imagen con un marcador y la etiqueta «148/412» (solo mientras cambia).
+ // Vive en un shadow root: sus cambios no pasan por los observadores de la página. No lee el diseño al actualizar: el alto útil se
+ // mide al arrancar, al girar/cambiar tamaño, al ocultar/mostrar la barra y al empezar un deslizamiento; actualizar es solo transform + texto.
+ const cu={off:1,i:-1,n:0,on:0,T:-1,H:0,mh:0,y:-1,v:0,until:0,tm:0,raf:0,hs:null,hl:null};
+ const cuBuild=()=>{try{const h=D.createElement('div');h.id='smvcut';h.style.cssText='position:fixed;right:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483646';
+  const r=h.attachShadow({mode:'open'}),sy=D.createElement('style');
+  const cuCss=()=>`#s{position:fixed;right:0;top:0;width:${px(4)};height:0;display:none;pointer-events:none;background:rgba(118,215,181,.3);border-radius:${px(2)} 0 0 ${px(2)}}
+#m{position:absolute;right:0;top:0;width:${px(8)};height:${px(18)};border-radius:${px(4)} 0 0 ${px(4)};background:rgba(118,215,181,.92);will-change:transform;pointer-events:none}
+#l{position:absolute;right:100%;top:50%;margin-right:${px(6)};transform:translateY(-50%);padding:${px(2)} ${px(7)};border-radius:${px(8)};background:rgba(13,26,25,.9);color:#E6EEEC;font:700 ${px(12)} Roboto,Arial,sans-serif;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
+#s.v #l{opacity:1}`;sy.textContent=cuCss();cu.css=cuCss;
+  r.innerHTML='<div id=s><div id=m><div id=l></div></div></div>';r.prepend(sy);
+  cu.hs=r.getElementById('s');cu.hm=r.getElementById('m');cu.hl=r.getElementById('l');cu.sy=sy;cu.mh=Math.round(18*S);D.body.append(h);cu.off=0}catch(e){cu.off=1}};
+ const cuPos=()=>{if(!cu.on)return;const y=cu.n>1?Math.round(cu.i/(cu.n-1)*Math.max(0,cu.H-cu.mh)):0;if(y!==cu.y){cu.y=y;cu.hm.style.transform='translateY('+y+'px)'}};
+ const cuMide=()=>{if(cu.off)return;let a=1e9,z=0,k=0;for(const t of D.querySelectorAll('.TileView_IV')){if(!vis(t))continue;const r=t.getBoundingClientRect();a=Math.min(a,r.top);z=Math.max(z,r.bottom);k++}
+  if(!k){a=0;z=0}else if(!land()&&bar.style.display!='none')z=Math.min(z,bar.getBoundingClientRect().top);
+  a=Math.max(0,Math.round(a));z=Math.min(innerHeight,Math.round(z));const H=Math.max(0,z-a);cu.mh=Math.round(18*S);
+  if(a!==cu.T||H!==cu.H){cu.T=a;cu.H=H;cu.hs.style.top=a+'px';cu.hs.style.height=H+'px';cu.y=-1}
+  cu.hs.style.display=cu.on&&H>cu.mh*2?'block':'none';cuPos()};
+ const cuLb=()=>{cu.tm=0;const r=cu.until-pnow();if(r>30){cu.tm=setTimeout(cuLb,r);return}if(cu.v){cu.v=0;cu.hs.classList.remove('v')}};
+ const cuSet=(i,n,quiet)=>{if(cu.off||(cu.on&&i===cu.i&&n===cu.n))return;cu.i=i;cu.n=n;
+  if(!cu.on){cu.on=1;cu.T=-1;cuMide()}cuPos();cu.hl.textContent=(i+1)+'/'+n;
+  if(!quiet){cu.until=pnow()+1200;if(!cu.v){cu.v=1;cu.hs.classList.add('v')}if(!cu.tm)cu.tm=setTimeout(cuLb,1200)}};
+ const cuLee=()=>{if(cu.off||D.hidden)return;const f=curFrame();
+  if(!f){if(cu.on){cu.on=0;cu.i=-1;cu.n=0;cu.hs.style.display='none'}return}
+  let i;try{i=f.f.getStartImageIndex()}catch(e){return}cuSet(i,f.n,!cu.on)};
+ const cuYa=()=>{if(!cu.raf)cu.raf=requestAnimationFrame(()=>{cu.raf=0;cuLee()})};
  const jump=()=>{sc.raf=0;if(!sc.fr)return;const per=Math.max(0.4,Math.min(2,innerHeight*0.7/sc.fr.n));const tgt=Math.max(0,Math.min(sc.fr.n-1,sc.i0+Math.round((sc.y-sc.y0)/per)));
-  if(tgt!==sc.last){sc.last=tgt;const t0=pnow();try{sc.fr.f.setStartImageIndex(tgt,true)}catch(e){sc.fr=null}tm(T=>T.cut(t0))}};
+  if(tgt!==sc.last){sc.last=tgt;const t0=pnow();try{sc.fr.f.setStartImageIndex(tgt,true);cuSet(tgt,sc.fr.n)}catch(e){sc.fr=null}tm(T=>T.cut(t0))}};
  addEventListener('touchstart',e=>{if(tool||e.touches.length!=1)return;const t=e.touches[0];if(t.clientX<innerWidth*0.86||!onTile(t.clientX,t.clientY))return;
-  e.preventDefault();e.stopImmediatePropagation();const fr=curFrame();let i0=0;try{i0=fr?fr.f.getStartImageIndex():0}catch(x){}sc={y0:t.clientY,y:t.clientY,acc:0,fr,i0,last:i0,raf:0}},{capture:true,passive:false});
+  e.preventDefault();e.stopImmediatePropagation();const fr=curFrame();let i0=0;try{i0=fr?fr.f.getStartImageIndex():0}catch(x){}if(fr)cuMide();sc={y0:t.clientY,y:t.clientY,acc:0,fr,i0,last:i0,raf:0}},{capture:true,passive:false});
  addEventListener('touchmove',e=>{if(!sc)return;e.preventDefault();e.stopImmediatePropagation();const y=e.touches[0].clientY;
   if(sc.fr){sc.y=y;if(!sc.raf)sc.raf=requestAnimationFrame(jump);return}
   sc.acc+=y-sc.y;sc.y=y;while(sc.acc>=1.2){key('ArrowDown','ArrowDown',40);sc.acc-=1.2}while(sc.acc<=-1.2){key('ArrowUp','ArrowUp',38);sc.acc+=1.2}},{capture:true,passive:false});
@@ -386,7 +442,7 @@ function viewerTools(){
   // en TC; si no se sabe la modalidad, solo si la serie dice venosa/portal
   if(!best||!(/CT/i.test(mod)||(!mod&&best[0]>=10))){paso('sin serie venosa ('+(mod||'modalidad desconocida')+')');return}
   // se suelta la serie, se cierra el selector mientras carga y se pone 1 imagen apenas el cuadro cambia de serie (no 1 s fijo)
-  INI.serie=desc(best[1]).trim();const fm0=fmFoco();await zz(100);dropSeries(best[1]);paso('serie '+INI.serie);await cerrarSelector();
+  INI.serie=desc(best[1]).trim();lastSer={d:INI.serie,g:0,i:mine.indexOf(best[1])};const fm0=fmFoco();await zz(100);dropSeries(best[1]);paso('serie '+INI.serie);await cerrarSelector();
   if(fm0){for(let i=0;i<20;i++){const f=fmFoco();if(f&&f!==fm0)break;await zz(75)}}else await zz(800);
   act('Tile1up');tm(T=>T.measure('visor: serie elegida'))};
  // la precarga parte cuando terminó el arranque (no baja la serie que se va a reemplazar ni compite con la venosa); 12 s máximo
@@ -405,14 +461,21 @@ function viewerTools(){
   try{await layout('1x1')}catch(e){}await zz(120);act('Tile1up');paso('1 imagen');
   if(buscar){try{await elegirSerie(mod,pedido)}catch(e){paso('error al elegir serie: '+String(e&&e.message||e).slice(0,60))}}else paso('sin serie venosa ('+mod+')');
   if(pickerShown())await cerrarSelector();PRE.arranque=true;
-  let usuario=false;D.addEventListener('pointerdown',e=>{const t=e.target;if(t&&t.closest&&!t.closest('.TileView_IV,#smv,#smvser,#smvpill'))usuario=true},true);
+  let usuario=false;D.addEventListener('pointerdown',e=>{const t=e.target;if(t&&t.closest&&!t.closest('.TileView_IV,#smv,#smvser,#smvwin,#smvpill'))usuario=true},true);
   for(let i=0;i<30&&!usuario;i++){await zz(1000);if(!usuario&&!pickTemp&&panel.dataset.k!='ser'&&pickerShown()){paso('Synapse reabrió el selector');await cerrarSelector()}}})();
+ const showBar=()=>{bar.style.display='';pill.style.display='none';cuMide()};
+ const hideBar=()=>{setTool(null);bar.style.display='none';hideP();hideW();pill.style.display='block';pill.dataset.t=Date.now();cuMide()};
+ const tapCut=()=>cuYa();
  bar.append(
-  row(mk('Exámenes','p',openExams),mk('Ventana ▾','p',openWin),mk('Series','p',openSeries),medB),
-  row(mk('▲',0,()=>{const t0=pnow();key('ArrowUp','ArrowUp',38);tm(T=>T.cut(t0))},1),mk('▼',0,()=>{const t0=pnow();key('ArrowDown','ArrowDown',40);tm(T=>T.cut(t0))},1),lay,mk('Eje ▾',0,ejeTap),mk('✕',0,()=>{setTool(null);bar.style.display='none';hideP();pill.style.display='block';pill.dataset.t=Date.now()})));
- pill.addEventListener('click',()=>{if(Date.now()-(+pill.dataset.t||0)<700)return;bar.style.display='flex';pill.style.display='none'});
- D.body.append(panel,bar,pill);
- window.__SMV={show:()=>{bar.style.display='flex';pill.style.display='none'}};
+  row(mk('Exámenes','p',openExams),winB=mk('Ventana ▾','p',openWin),mk('Series','p',openSeries),medB),
+  row(mk('▲',0,()=>{const t0=pnow();key('ArrowUp','ArrowUp',38);tm(T=>T.cut(t0));tapCut()},1),mk('▼',0,()=>{const t0=pnow();key('ArrowDown','ArrowDown',40);tm(T=>T.cut(t0));tapCut()},1),lay,mk('Eje ▾',0,ejeTap),mk('Ocultar',0,hideBar)));
+ pill.addEventListener('click',()=>{if(Date.now()-(+pill.dataset.t||0)<700)return;showBar()});
+ D.body.append(panel,winRow,bar,pill);cuBuild();
+ window.__SMV={show:showBar};
+ // al girar el teléfono o cambiar el tamaño (una sola vez, sin repetirse mientras cambia): medidas, panel abierto y alto del indicador
+ let tRs=0;addEventListener('resize',()=>{if(tRs)return;tRs=setTimeout(()=>{tRs=0;const s2=calcS();if(Math.abs(s2-S)>.02){S=s2;st.textContent=css();if(cu.sy)cu.sy.textContent=cu.css()}
+  if(panel.style.display=='flex')place();if(winRow.style.display=='flex')placeW();cuMide()},400)});
+ setInterval(cuLee,500);setTimeout(cuLee,300);
   const diag=()=>{let api='no',mvm='-';try{api=fujifilm.synapse.viewer.ViewerHost?'si':'parcial';mvm=fujifilm.synapse.viewer.MainViewModel.getInstance()?'si':'no'}catch(e){}
    const c=D.createElement('canvas');const gl=(c.getContext('webgl2')?'gl2':c.getContext('webgl')?'gl1':'sin webgl');
    const rs=performance.getEntriesByType('resource');const bad=rs.filter(r=>r.responseStatus>=400).map(r=>r.responseStatus+' '+r.name.split('?')[0].split('/').slice(-2).join('/'));
@@ -434,30 +497,48 @@ const css=`
 #sm,#sm *{box-sizing:border-box;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #sm .top{background:#0D1A19;padding:10px 12px;border-bottom:1px solid #2E4140;flex:none}
 #sm .row{display:flex;gap:8px;align-items:center}
-#sm .brand{font-weight:300;color:#FFFFFF;font-size:19px;letter-spacing:3px;flex:1;white-space:nowrap;overflow:hidden}
-#sm .brand .hs{color:#9AB0AB;font-size:12px;letter-spacing:1px;font-weight:400}
+#sm .brand{font-weight:300;color:#FFFFFF;font-size:18px;letter-spacing:2.5px;line-height:1.15;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden}
+@media(max-width:380px){#sm .brand{font-size:16px;letter-spacing:2px}}
+#sm .brand .hs{display:block;color:#9AB0AB;font-size:11px;letter-spacing:1px;font-weight:400}
 #sm .x{background:none;border:0;color:#9AB0AB;font-size:26px;padding:0 6px;line-height:1}
 #sm input{flex:1 1 auto;width:100%;min-width:0;font-size:20px;padding:11px 12px;border-radius:10px;border:1px solid #2E4140;background:#1B2929;color:#fff;outline:none}
 #sm input:focus{border-color:#76D7B5}
-#sm .go{font-size:17px;font-weight:700;padding:12px 16px;border-radius:10px;border:0;background:#38946D;color:#FFFFFF;flex:0 0 auto;width:auto}
+#sm .go{font-size:17px;font-weight:700;padding:12px 16px;min-height:48px;border-radius:10px;border:0;background:#2E7D5B;color:#FFFFFF;flex:0 0 auto;width:auto}
+#sm .iw{position:relative;flex:1 1 auto;min-width:0;display:flex}
+#sm .iw.has input{padding-right:46px}
+#sm .clr{position:absolute;right:0;top:0;bottom:0;width:46px;display:none;align-items:center;justify-content:center;background:none;border:0;color:#9AB0AB;font-size:20px;padding:0}
+#sm .iw.has .clr{display:flex}
 #sm .chips{display:flex;gap:6px;overflow-x:auto;padding-top:9px;scrollbar-width:none}
 #sm .chips::-webkit-scrollbar{display:none}
-#sm .chip{flex:none;padding:6px 12px;border-radius:16px;border:1px solid #2E4140;background:#1B2929;color:#9AB0AB;font-size:14px}
-#sm .chip.on{background:#38946D;color:#FFFFFF;border-color:#76D7B5;font-weight:700}
+#sm .chip{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid #2E4140;background:#1B2929;color:#9AB0AB;font-size:14px}
+#sm .chip.on{background:#2E7D5B;color:#FFFFFF;border-color:#76D7B5;font-weight:700}
 #sm .list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 10px 40px}
 #sm .pt{padding:4px 4px 10px;color:#9AB0AB;font-size:14px}
 #sm .pt b{color:#fff;font-size:17px;display:block}
 #sm .card{background:#1B2929;border:1px solid #2E4140;border-radius:12px;margin-bottom:9px;overflow:hidden}
 #sm .hd{padding:12px;display:flex;gap:10px;align-items:flex-start}
+#sm .hd>div:nth-child(2){flex:1 1 auto;min-width:0}
+#sm .card.last{box-shadow:inset 4px 0 0 #76D7B5}
+#sm .im{flex:none;width:44px;height:44px;margin:-6px -6px -6px 0;border-radius:10px;border:0;background:#2E7D5B;color:#FFFFFF;display:flex;align-items:center;justify-content:center;padding:0}
+#sm .im svg{width:24px;height:24px}
+#sm .nt{color:#E8837A;font-size:13px;margin-top:2px}
+#sm .hint{padding:2px 4px 10px;color:#9AB0AB;font-size:13px}
 #sm .mod{flex:none;min-width:44px;text-align:center;font-weight:700;font-size:13px;padding:4px 6px;border-radius:7px;background:#122221;color:#76D7B5;border:1px solid #76D7B5}
 #sm .desc{font-weight:600;font-size:16px}
 #sm .meta{color:#9AB0AB;font-size:13px;margin-top:2px}
+#sm .mt{display:flex;flex-wrap:wrap;column-gap:10px}
 #sm .meta .ok{color:#76D7B5}#sm .meta .no{color:#D7DB83}
-#sm .rep{display:none;border-top:1px solid #2E4140;padding:12px;white-space:pre-wrap;font-size:15px;line-height:1.5;background:#162625}
+#sm .rep{display:none;border-top:1px solid #2E4140;padding:12px;font-size:15px;line-height:1.5;background:#162625}
+#sm .rt{white-space:pre-wrap;overflow-wrap:anywhere}
+#sm .rt b{color:#fff}
+#sm .rt .bl{height:.6em}
+#sm .rt .imp{margin:6px -4px;padding:6px 8px;border-left:3px solid #76D7B5;background:#1E3532;border-radius:0 8px 8px 0}
 #sm .card.open .rep{display:block}
 #sm .acts{display:flex;gap:8px;margin-top:12px}
-#sm .btn{flex:1;font-size:15px;font-weight:600;padding:10px;border-radius:9px;border:1px solid #76D7B5;background:none;color:#76D7B5}
-#sm .btn.img{background:#38946D;color:#FFFFFF}
+#sm .btn{flex:1;font-size:15px;font-weight:600;padding:12px 10px;border-radius:9px;border:1px solid #76D7B5;background:none;color:#76D7B5}
+#sm .btn.img{background:#2E7D5B;color:#FFFFFF}
+#sm .hb{background:none;border:1px solid #2E4140;color:#B9CAC6;border-radius:10px;font-size:13px;min-height:44px;padding:0 9px;white-space:nowrap}
+#sm .hbs{display:flex;gap:6px;flex:0 0 auto}
 #sm .upd{background:none;border:1px solid #2E4140;color:#9AB0AB;border-radius:8px;font-size:12px;padding:4px 8px}
 #sm .msg{text-align:center;color:#9AB0AB;padding:40px 16px}
 #sm .err{color:#E05A4E}
@@ -525,50 +606,70 @@ async function report(iuid,ds){
 }
 const fdate=s=>{const d=new Date(s);if(isNaN(d))return s||'';const p=n=>String(n).padStart(2,'0');return p(d.getDate())+'-'+p(d.getMonth()+1)+'-'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes())};
 // ---------- UI ----------
-let rows=[],modSel='Todas';
+let rows=[],modSel='Todas',openE='',lastEUID='',curQ='',view='',gen=0,ini=0;const cards=new Map();
 // tiempos ocultos: cinco toques rápidos en KYLAPSE
 let nTap=0,tTap=0;
 function brandTap(){const n=Date.now();nTap=n-tTap<700?nTap+1:1;tTap=n;if(nTap<5)return;nTap=0;
  const box=$('div',{class:'tm'},$('b',{},'Tiempos (solo en este teléfono, no se envían)'),...T.show().map(t=>$('div',{},t)),...((window.__KYL_UL&&window.__KYL_UL.info)?window.__KYL_UL.info():['unload: sin puente']).map(t=>$('div',{},t)),...((window.__KYL_SAL&&window.__KYL_SAL.lineas)?window.__KYL_SAL.lineas():[]).map(t=>$('div',{},t)),$('button',{class:'upd',style:'margin-top:8px',on:{click:()=>box.remove()}},'Cerrar'));root.append(box)}
-const inp=$('input',{type:'text',inputmode:'text',autocomplete:'off',autocapitalize:'words',spellcheck:'false',placeholder:'RUT o Apellidos, Nombre'});
+const inp=$('input',{type:'text',inputmode:'text',enterkeyhint:'search',autocomplete:'off',autocapitalize:'words',spellcheck:'false',placeholder:'RUT o Apellidos, Nombre'});
 const goBtn=$('button',{class:'go'},'Buscar');
 const chips=$('div',{class:'chips'});
-const list=$('div',{class:'list'},$('div',{class:'msg'},'Busca por RUT (con o sin puntos y guion) o por nombre: Apellido Paterno Apellido Materno, Nombres. Por número de acceso, con # delante: #123456.'));
+const HELP='Busca por RUT (con o sin puntos y guion) o por nombre: Apellido Paterno Apellido Materno, Nombres. Por número de acceso, con # delante: #123456.';
+const list=$('div',{class:'list'},$('div',{class:'msg'},HELP));
+const clr=$('button',{class:'clr','aria-label':'Borrar búsqueda',on:{mousedown:e=>e.preventDefault(),click:()=>{inp.value='';sx();inp.focus();startView()}}},'✕');
+const iw=$('div',{class:'iw'},inp,clr),sx=()=>iw.classList.toggle('has',!!inp.value),setQ=v=>{inp.value=v;sx()};
+inp.addEventListener('input',sx);
 const root=$('div',{id:'sm'},$('style',{},css),
  $('div',{class:'top'},
-  $('div',{class:'row',style:'margin-bottom:9px'},$('div',{class:'brand',on:{click:brandTap}},'KYL',$('span',{style:'color:#ED1A3A'},'A'),'PSE',$('span',{class:'hs'},' · '+(/^sjdpacs\./.test(location.host)?'HSJD':/^smnpacs/.test(location.host)?'SSMN':location.host.split('.')[0].toUpperCase()))),$('div',{style:'display:flex;gap:6px'},$('button',{class:'upd',on:{click:()=>histView()}},'Historial'),$('button',{class:'upd',on:{click:()=>changeUser()}},'Usuario'),window.__KYL_APP?$('button',{class:'upd',on:{click:()=>{location.href='kylapse://hospital'}}},'Hospital'):null)),
-  $('div',{class:'row'},inp,goBtn),chips),list);
+  $('div',{class:'row',style:'margin-bottom:9px'},$('div',{class:'brand',on:{click:brandTap}},'KYL',$('span',{style:'color:#ED1A3A'},'A'),'PSE',$('span',{class:'hs'},(/^sjdpacs\./.test(location.host)?'HSJD':/^smnpacs/.test(location.host)?'SSMN':location.host.split('.')[0].toUpperCase()))),$('div',{class:'hbs'},$('button',{class:'hb',on:{click:()=>histShow(false)}},'Historial'),$('button',{class:'hb',on:{click:()=>changeUser()}},'Cerrar sesión'),window.__KYL_APP?$('button',{class:'hb',on:{click:()=>{location.href='kylapse://hospital'}}},'Hospital'):null)),
+  $('div',{class:'row'},iw,goBtn),chips),list);
 async function changeUser(){
  if(!confirm('¿Cerrar la sesión de Synapse para entrar con otro usuario?'))return;
  msg('Cerrando sesión…');
- try{sessionStorage.removeItem('kyl_rut');localStorage.removeItem('kyl_list');localStorage.removeItem('kyl_ctx')}catch(e){}
+ try{sessionStorage.removeItem('kyl_rut');sessionStorage.removeItem('kyl_res');sessionStorage.removeItem('kyl_hist');localStorage.removeItem('kyl_list');localStorage.removeItem('kyl_ctx')}catch(e){}
  const go=()=>{location.href='/WorkflowUI/?u='+Date.now()};
  try{const S=SynapseSignOn.SessionManager;const url=S._location_authority+S._end_session_endpoint+'?'+(S._token_identity?'id_token_hint='+encodeURIComponent(S._token_identity)+'&':'')+'post_logout_redirect_uri='+encodeURIComponent(S._location_authority+S._logged_off_endpoint+'?keepopen=true');
   try{S.clearClientVariables()}catch(e){}
   const f=document.createElement('iframe');f.style.display='none';f.src=url;let n=0;f.onload=()=>{if(++n>=2||/logout/i.test((()=>{try{return f.contentWindow.location.pathname}catch(e){return ''}})()))setTimeout(go,400)};document.body.append(f);setTimeout(go,6000)}
  catch(e){try{await fetch('/SynapseSignOn/Logout.aspx?keepopen=true',{credentials:'include'})}catch(x){}go()}
 }
-async function histView(){
- msg('Cargando tu historial…');chips.replaceChildren();
+// Recientes: la lista de pacientes del historial de Synapse. Se guarda 10 min en sessionStorage (solo los campos que se usan).
+const HF=['patientUUID','externalPatientID','patientFullName','last_display_timestamp','displayTimestamp','procedureDescription','procedureModality'];
+const RF=['instanceEUID','studyUID','patientUUID','dataSource','procedureModality','risStudyEUID','procedureDescription','studyImageCount','displayTimestamp','reportStatusCode','patientFullName','externalPatientID'];
+const slim=(r,F)=>{const o={};F.forEach(k=>{if(r[k]!==undefined)o[k]=r[k]});return o};
+function histCache(){try{const c=JSON.parse(sessionStorage.getItem('kyl_hist')||'null');if(c&&c.u===USER&&Date.now()-c.t<6e5&&Array.isArray(c.recs)&&c.recs.length)return c.recs}catch(e){}return null}
+async function histFetch(){
  const b={ForceRefresh:true,Sorts:[{Column:'last_display_timestamp',Direction:-1}],Culture:'es-ES',UserLogin:USER,WorklistType:1,TargetDataSources:[]};
  const P=(p,body)=>fetch('/api/WorkflowEngine/Worklist/'+p+'?identifier=MyHistory&global=true',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
- try{const r=await P('Query',b);if(!r.Succeeded)throw new Error('Synapse no entregó el historial.');
-  const recs=r.NumResults>0?(await P('Retrieve',Object.assign({Length:300,Offset:0,SessionID:r.SessionID},b))).Records||[]:[];
-  if(!recs.length){msg('Tu historial en Synapse está vacío.');return}
-  const g=new Map();recs.forEach(x=>{const k=pkey(x);if(!g.has(k))g.set(k,[]);g.get(k).push(x)});
-  list.replaceChildren($('div',{class:'pt'},$('b',{},'Tu historial'),'Pacientes que abriste en Synapse, del más reciente al más antiguo'),...[...g.values()].map(rs=>{const x=rs[0];
-   return $('div',{class:'card'},$('div',{class:'hd',on:{click:()=>{inp.value=x.externalPatientID||x.patientFullName||'';run()}}},
-    $('div',{},$('div',{class:'desc'},x.patientFullName||'(sin nombre)'),$('div',{class:'meta'},(x.externalPatientID?x.externalPatientID+' · ':'')+'visto '+fdate(x.last_display_timestamp||x.displayTimestamp).split(' ')[0]+' · '+(x.procedureDescription||x.procedureModality||'')))))}));
-  list.scrollTop=0}
- catch(e){msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
+ const r=await P('Query',b);if(!r.Succeeded)throw new Error('Synapse no entregó el historial.');
+ const recs=(r.NumResults>0?(await P('Retrieve',Object.assign({Length:300,Offset:0,SessionID:r.SessionID},b))).Records||[]:[]).map(x=>slim(x,HF));
+ if(recs.length)try{sessionStorage.setItem('kyl_hist',JSON.stringify({t:Date.now(),u:USER,recs}))}catch(e){}
+ return recs}
+const hint=()=>$('div',{class:'hint'},'RUT (con o sin puntos y guion), «Apellidos, Nombres» o #N.º de acceso.');
+function paintHist(recs,auto){
+ const g=new Map();recs.forEach(x=>{const k=pkey(x);if(!g.has(k))g.set(k,[]);g.get(k).push(x)});view='h';
+ list.replaceChildren(auto?hint():null,$('div',{class:'pt'},$('b',{},auto?'Recientes':'Tu historial'),'Pacientes que abriste en Synapse'+(auto?'':', del más reciente al más antiguo')),...[...g.values()].map(rs=>{const x=rs[0];
+  return $('div',{class:'card'},$('div',{class:'hd',on:{click:()=>{setQ(x.externalPatientID||x.patientFullName||'');run()}}},
+   $('div',{},$('div',{class:'desc'},x.patientFullName||'(sin nombre)'),$('div',{class:'meta'},(x.externalPatientID?x.externalPatientID+' · ':'')+'visto '+fdate(x.last_display_timestamp||x.displayTimestamp).split(' ')[0]+' · '+(x.procedureDescription||x.procedureModality||'')))))}));
+ list.scrollTop=0}
+// auto: inicio sin búsqueda. Con caché fresca se pinta al instante y no se pide nada; si falla queda el texto de ayuda, sin error.
+async function histShow(auto){
+ const g=++gen;chips.replaceChildren();const c=histCache();
+ if(c)paintHist(c,auto);else{view='';if(auto)list.replaceChildren($('div',{class:'msg'},HELP));else msg('Cargando tu historial…')}
+ if(c&&auto)return;
+ try{const recs=await histFetch();if(g!=gen)return;
+  if(!recs.length){if(!auto)msg('Tu historial en Synapse está vacío.');return}
+  paintHist(recs,auto)}
+ catch(e){if(g!=gen||auto||c)return;msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
 }
-function msg(t,err){list.replaceChildren($('div',{class:'msg'+(err?' err':'')},t))}
+function startView(){gen++;allRows=[];rows=[];curQ='';openE='';cards.clear();try{sessionStorage.removeItem('kyl_rut');sessionStorage.removeItem('kyl_res')}catch(e){}histShow(true)}
+function msg(t,err){view='';list.replaceChildren($('div',{class:'msg'+(err?' err':'')},t))}
 function renderChips(){const mods=['Todas',...new Set(rows.map(r=>r.procedureModality||'?'))];chips.replaceChildren(...mods.map(m=>$('button',{class:'chip'+(m==modSel?' on':''),on:{click:()=>{modSel=m;renderChips();renderList()}}},m+(m=='Todas'?' ('+rows.length+')':''))))}
 let allRows=[];
 const pkey=r=>r.patientUUID||r.externalPatientID||r.patientFullName;
 function renderPatients(){
  const g=new Map();allRows.forEach(r=>{const k=pkey(r);if(!g.has(k))g.set(k,[]);g.get(k).push(r)});
- chips.replaceChildren();
+ chips.replaceChildren();view='p';openE='';
  list.replaceChildren($('div',{class:'pt'},$('b',{},g.size+' pacientes'),'Elige uno'),...[...g.values()].map(rs=>{const r=rs[0];
   return $('div',{class:'card'},$('div',{class:'hd',on:{click:()=>{rows=rs;modSel='Todas';renderChips();renderList()}}},
    $('div',{},$('div',{class:'desc'},r.patientFullName||'(sin nombre)'),$('div',{class:'meta'},(r.externalPatientID||'')+' · '+rs.length+' estudio(s) · último '+fdate(r.displayTimestamp).split(' ')[0]))))}));
@@ -576,21 +677,66 @@ function renderPatients(){
 }
 function renderList(){
  const sel=rows.filter(r=>modSel=='Todas'||r.procedureModality==modSel);
- const p=rows[0];
+ const p=rows[0];view='s';
  const multi=new Set(allRows.map(pkey)).size>1;
  list.replaceChildren(...(multi?[$('button',{class:'chip',style:'margin:0 4px 8px',on:{click:renderPatients}},'← Pacientes')]:[]),$('div',{class:'pt'},$('b',{},p.patientFullName||''),(p.externalPatientID?p.externalPatientID+' · ':'')+sel.length+' estudio(s)'),...sel.map(card));
- list.scrollTop=0;
+ list.scrollTop=0;{const oc=list.querySelector('.card.open');openE=oc?oc.dataset.e:''}
 }
+// Estado de la vista (para volver del visor sin esperar): sessionStorage kyl_res, 30 min, ≤300 filas, sin texto de informes.
+const openH=()=>{const c=openE&&[...list.querySelectorAll('.card.open')].find(x=>x.dataset.e==openE);return c?c.querySelector('.rep').offsetHeight:0};
+function saveRes(){
+ try{if(!curQ||(view!='p'&&view!='s')||!allRows.length||allRows.length>300){sessionStorage.removeItem('kyl_res');return}
+  sessionStorage.setItem('kyl_res',JSON.stringify({t:Date.now(),u:USER,q:curQ,rows:allRows.map(r=>slim(r,RF)),v:view,pk:view=='s'&&rows[0]?pkey(rows[0]):'',mod:modSel,sc:list.scrollTop,open:openE||'',rh:openH(),last:lastEUID||''}))}catch(e){}
+}
+const sigOf=a=>a.map(r=>r.instanceEUID+':'+r.reportStatusCode+':'+r.studyImageCount).join('|');
+function paint(S){
+ const sub=S.v=='s'?allRows.filter(r=>pkey(r)==S.pk):[];
+ if(sub.length||new Set(allRows.map(pkey)).size<2){rows=sub.length?sub:allRows;modSel=S.mod&&(S.mod=='Todas'||rows.some(r=>r.procedureModality==S.mod))?S.mod:'Todas';renderChips();renderList()}
+ else{rows=allRows;renderPatients()}
+ list.scrollTop=S.sc||0;
+ if(S.open){const c=[...list.querySelectorAll('.card')].find(x=>x.dataset.e==S.open);if(c){if(!c.classList.contains('open')){if(S.rh)c.querySelector('.rep').style.minHeight=S.rh+'px';c.querySelector('.hd').click()}openE=S.open;list.scrollTop=S.sc||0}}
+}
+const getRows=q=>{if(/^#/.test(q)){const a=accOk(q.slice(1));return a?searchAcc(a):Promise.resolve([])}return isRut(q)?search(q):searchName(q)};
+// Búsqueda real tras pintar desde la caché: solo repinta si cambió algo, conservando posición, filtro y tarjeta abierta.
+async function bgRefresh(q){const g=gen;
+ try{const nr=await getRows(q);if(g!=gen||sigOf(nr)==sigOf(allRows))return;
+  const S={v:view,pk:view=='s'&&rows[0]?pkey(rows[0]):'',mod:modSel,sc:list.scrollTop,open:openE};
+  allRows=nr;if(!nr.length){chips.replaceChildren();msg('Sin estudios para esa búsqueda.');return}
+  paint(S);saveRes()}catch(e){}}
+function restore(q){
+ let c;try{c=JSON.parse(sessionStorage.getItem('kyl_res')||'null')}catch(e){return false}
+ if(!c||c.u!==USER||c.q!==q||!(Date.now()-c.t<18e5)||!Array.isArray(c.rows)||!c.rows.length||c.rows.length>300)return false;
+ try{T.mark('cache');curQ=q;setQ(q);allRows=c.rows;lastEUID=c.last||'';
+  paint({v:c.v,pk:c.pk,mod:c.mod,sc:c.sc,open:c.open,rh:c.rh});T.measure('lista desde la caché','cache',allRows.length+' estudio(s)')}
+ catch(e){return false}
+ bgRefresh(q);return true}
+const ico=()=>{const N='http://www.w3.org/2000/svg',s=document.createElementNS(N,'svg');[['viewBox','0 0 24 24'],['fill','none'],['stroke','currentColor'],['stroke-width','2'],['stroke-linecap','round'],['stroke-linejoin','round']].forEach(([k,v])=>s.setAttribute(k,v));
+ [['rect',{x:3,y:4,width:18,height:16,rx:2}],['circle',{cx:9,cy:10,r:1.8}],['path',{d:'M21 16l-5-5-8 9'}]].forEach(([t,a])=>{const e=document.createElementNS(N,t);for(const k in a)e.setAttribute(k,a[k]);s.append(e)});return s};
+function note(c,t){const n=c.querySelector('.nt');n.textContent=t;n.style.display=t?'':'none';clearTimeout(n._t);if(t)n._t=setTimeout(()=>note(c,''),7000)}
+function markLast(e){lastEUID=e;list.querySelectorAll('.card').forEach(c=>c.classList.toggle('last',c.dataset.e==e))}
+// Informe: títulos de sección («HALLAZGOS:») en negrita y bloque de IMPRESIÓN/CONCLUSIÓN resaltado; todo como nodos de texto.
+const SEC=/^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ0-9 \/().,\-]{2,48}:)(.*)$/,IMP=/^(IMPRESI[OÓ]N|CONCLUSI[OÓ]N|CONCLUSIONES)/;
+function fmt(t){const root=$('div',{class:'rt'});let cur=root;
+ t.split('\n').forEach(l=>{const m=SEC.exec(l);if(m){cur=root;if(IMP.test(m[1])){cur=$('div',{class:'imp'});root.append(cur)}}
+  cur.append(l.trim()?$('div',{},...(m?[$('b',{},m[1]),m[2]]:[l])):$('div',{class:'bl'}))});
+ return root}
 function card(r){
+ const k=r.instanceEUID+'|'+r.reportStatusCode+'|'+r.studyImageCount;let c=cards.get(k);
+ if(c){c.classList.toggle('last',r.instanceEUID==lastEUID);return c}
  const rep=$('div',{class:'rep'});let loaded=false;
- const informed=r.reportStatusCode==30;
- const c=$('div',{class:'card'},
-  $('div',{class:'hd',on:{click:async()=>{c.classList.toggle('open');if(c.classList.contains('open')&&!loaded){loaded=true;if(!informed){rep.replaceChildren('Sin informe todavía.',acts(r));return}rep.textContent='Cargando informe…';try{rep.replaceChildren(await report(r.instanceEUID,r.dataSource),acts(r))}catch(e){loaded=false;rep.replaceChildren($('span',{class:'err'},e.message))}}}}},
+ const informed=r.reportStatusCode==30,nf={set textContent(t){note(c,t)}};
+ c=$('div',{class:'card'+(r.instanceEUID==lastEUID?' last':''),'data-e':r.instanceEUID},
+  $('div',{class:'hd',on:{click:async()=>{c.classList.toggle('open');const op=c.classList.contains('open');if(op)openE=r.instanceEUID;else if(openE==r.instanceEUID)openE='';
+   if(op&&!loaded){loaded=true;if(!informed){rep.replaceChildren($('div',{class:'rt'},'Sin informe todavía.'),acts(r,null,nf));return}
+    rep.replaceChildren($('div',{class:'rt'},'Cargando informe…'));
+    try{const t=await report(r.instanceEUID,r.dataSource);rep.replaceChildren(fmt(t),acts(r,t,nf))}catch(e){loaded=false;rep.replaceChildren($('span',{class:'err'},e.message))}rep.style.minHeight=''}}}},
    $('div',{class:'mod'},r.procedureModality||'?'),
    $('div',{},$('div',{class:'desc'},r.procedureDescription||'(sin descripción)'),
-    $('div',{class:'meta'},fdate(r.displayTimestamp)+' · '+(r.studyImageCount||0)+' imágenes · ',$('span',{class:informed?'ok':'no'},informed?'Informado':'Sin informe')))),
+    $('div',{class:'meta mt'},$('span',{},fdate(r.displayTimestamp)),$('span',{},(r.studyImageCount||0)+((r.studyImageCount||0)==1?' imagen':' imágenes')),$('span',{class:informed?'ok':'no'},informed?'Informado':'Sin informe')),
+    $('div',{class:'nt',style:'display:none'})),
+   (r.studyImageCount||0)>0?$('button',{class:'im','aria-label':'Ver imágenes',on:{click:e=>{e.stopPropagation();openImgs(r,nf)}}},ico()):null),
   rep);
- return c;
+ cards.set(k,c);return c;
 }
 function studyCtx(r){
  const ds=r.dataSource||'SJDPACS',LID='/Synapse/All Studies',N='_NO_BROADCAST';
@@ -620,8 +766,10 @@ function openImgs(r,btn){
  T.mark('abrir');
  const w=window.__KYL_APP?null:window.open('about:blank','smviewer');
  if(!window.__KYL_APP&&!w){btn.textContent='Chrome bloqueó la pestaña: permite ventanas emergentes';return}
+ markLast(r.instanceEUID);
  if(allRows.some(x=>x.instanceEUID==r.instanceEUID))saveList(r);
- studyCtx(r).then(()=>{T.measure('abrir: contexto del estudio','abrir');
+ const sp=studyCtx(r);saveRes();
+ sp.then(()=>{T.measure('abrir: contexto del estudio','abrir');
   if(window.__KYL_APP){location.href='/ImageViewer/layout';return}
   const d0=w.document;w.location.href='/ImageViewer/layout';
   // El puente de «unload» va apenas aparece el documento nuevo del visor (antes que Synapse registre sus handlers, si se
@@ -633,29 +781,28 @@ function openImgs(r,btn){
   const iv=setInterval(()=>{k++;try{if(w.closed||k>240){clearInterval(iv);return}const d=w.document;if(d.body&&d.querySelector('.TileView_IV')&&!w.__SMV&&w.location.pathname.indexOf('/ImageViewer/')==0){const s=d.createElement('script');s.textContent=code;d.body.append(s);s.remove();clearInterval(iv)}}catch(e){}},500);
  });
 }
-function acts(r){
+function acts(r,t,nf){
  const b=[];
- if((r.studyImageCount||0)>0)b.push($('button',{class:'btn img',on:{click:e=>{e.stopPropagation();openImgs(r,e.target)}}},'Ver imágenes'));
- b.push($('button',{class:'btn',on:{click:e=>{e.stopPropagation();const t=e.target.closest('.rep').firstChild;navigator.clipboard&&navigator.clipboard.writeText(t.textContent||'');e.target.textContent='Copiado'}}},'Copiar informe'));
+ if((r.studyImageCount||0)>0)b.push($('button',{class:'btn img',on:{click:e=>{e.stopPropagation();openImgs(r,nf)}}},'Ver imágenes'));
+ if(t&&t!='(Informe vacío)')b.push($('button',{class:'btn',on:{click:e=>{e.stopPropagation();navigator.clipboard&&navigator.clipboard.writeText(t);e.target.textContent='Copiado'}}},'Copiar informe'));
  return $('div',{class:'acts'},b)}
 async function run(){
- const v=inp.value.trim();if(!v)return;if(/^#/.test(v))return runAcc(v.slice(1),false);inp.blur();msg('Buscando…');try{sessionStorage.setItem('kyl_rut',v)}catch(e){}T.mark('buscar');
- try{const byRut=isRut(v);allRows=byRut?await search(v):await searchName(v);rows=allRows;modSel='Todas';T.measure('lista','buscar',(byRut?'RUT':'nombre')+' · '+rows.length+' estudio(s)');
+ const v=inp.value.trim();if(!v)return;if(/^#/.test(v))return runAcc(v.slice(1),false);const g=++gen;inp.blur();msg('Buscando…');curQ=v;cards.clear();openE='';try{sessionStorage.setItem('kyl_rut',v)}catch(e){}T.mark('buscar');
+ try{const byRut=isRut(v),nr=byRut?await search(v):await searchName(v);if(g!=gen)return;allRows=nr;rows=allRows;modSel='Todas';T.measure('lista','buscar',(byRut?'RUT':'nombre')+' · '+rows.length+' estudio(s)');
   if(!rows.length){chips.replaceChildren();msg(byRut?'Sin estudios para ese RUT.':'Sin pacientes con ese nombre. Escríbelo como Apellido Paterno Apellido Materno, Nombres.');return}
-  if(new Set(allRows.map(pkey)).size>1){renderPatients();return}
-  renderChips();renderList()}
- catch(e){chips.replaceChildren();msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
+  if(new Set(allRows.map(pkey)).size>1)renderPatients();else{renderChips();renderList()}
+  saveRes()}
+ catch(e){if(g!=gen)return;chips.replaceChildren();msg(/JSON|HTTP 40/.test(e.message)?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
 }
 async function runAcc(raw,auto){
  const a=accOk(raw);
  if(!a){accDone();chips.replaceChildren();msg('Número de acceso no válido: solo letras y dígitos, hasta 32.',true);return}
- inp.value='#'+a;inp.blur();msg('Buscando el N.º de acceso '+a+'…');try{sessionStorage.setItem('kyl_rut','#'+a)}catch(e){}T.mark('buscar');
- try{allRows=await searchAcc(a);rows=allRows;modSel='Todas';accDone();T.measure('lista','buscar','acceso · '+rows.length+' estudio(s)');
+ const g=++gen;setQ('#'+a);curQ='#'+a;cards.clear();openE='';inp.blur();msg('Buscando el N.º de acceso '+a+'…');try{sessionStorage.setItem('kyl_rut','#'+a)}catch(e){}T.mark('buscar');
+ try{const nr=await searchAcc(a);accDone();if(g!=gen)return;allRows=nr;rows=allRows;modSel='Todas';T.measure('lista','buscar','acceso · '+rows.length+' estudio(s)');
   if(!rows.length){chips.replaceChildren();msg('Sin estudios con el N.º de acceso '+a+'.');return}
-  if(new Set(allRows.map(pkey)).size>1){renderPatients();return}
-  renderChips();renderList();
-  if(auto&&rows.length==1)openOne(rows[0])}
- catch(e){const ses=/JSON|HTTP 40/.test(e.message);if(!ses)accDone();chips.replaceChildren();msg(ses?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
+  if(new Set(allRows.map(pkey)).size>1)renderPatients();else{renderChips();renderList();saveRes();if(auto&&rows.length==1)openOne(rows[0])}
+  if(view=='p')saveRes()}
+ catch(e){const ses=/JSON|HTTP 40/.test(e.message);if(!ses)accDone();if(g!=gen)return;chips.replaceChildren();msg(ses?'La sesión de Synapse expiró. Vuelve a iniciar sesión y abre Kylapse de nuevo.':e.message,true)}
 }
 // Un solo estudio: en la app abre el visor directo; en el navegador (marcador) abre su tarjeta, porque Chrome bloquea
 // una pestaña nueva que no sale de un toque: queda a un toque de «Ver imágenes».
@@ -667,7 +814,7 @@ function checkAcc(){const a=takeAcc();if(a==null)return false;runAcc(a,true);ret
 addEventListener('hashchange',()=>{if(!/kylapse-acceso=/.test(location.hash))return;if(!root.isConnected)open();else checkAcc()});
 goBtn.onclick=run;inp.addEventListener('keydown',e=>{if(e.key=='Enter')run()});
 let vp=document.querySelector('meta[name=viewport]'),vpOld=vp&&vp.content;
-const reo=$('button',{style:'position:fixed;right:12px;bottom:14px;z-index:2147483600;font:300 15px Roboto,Arial,sans-serif;letter-spacing:2px;padding:10px 16px;border-radius:20px;border:0;background:#38946D;color:#FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,.4)',on:{click:()=>{reo.remove();open()}}},'KYL',$('span',{style:'color:#ED1A3A;font-weight:700'},'A'),'PSE');
+const reo=$('button',{style:'position:fixed;right:12px;bottom:14px;z-index:2147483600;font:300 15px Roboto,Arial,sans-serif;letter-spacing:2px;padding:10px 16px;border-radius:20px;border:0;background:#2E7D5B;color:#FFFFFF;box-shadow:0 2px 8px rgba(0,0,0,.4)',on:{click:()=>{reo.remove();open()}}},'KYL',$('span',{style:'color:#ED1A3A;font-weight:700'},'A'),'PSE');
 let entered=0;
 function fit(){const sw=(screen&&screen.width)||innerWidth,z=innerWidth/sw;root.style.zoom=z>1.15?String(z):''}
 addEventListener('resize',()=>{if(root.isConnected)fit()});
@@ -681,7 +828,7 @@ function avisoApp(){if(root.querySelector('.updapp'))return;
  const box=$('div',{class:'updapp'},'Hay una versión nueva de la app de Kylapse que evita que al abrir un examen aparezca el anterior. Bájala e instálala encima de esta: ',
   $('a',{href:APK,on:{click:tarde}},'Descargar'),$('button',{class:'upd',on:{click:tarde}},'Más tarde'));
  root.querySelector('.top').append(box)}
-function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();if(!entered){entered=1;T.measure('entrar: página → buscador')}avisoApp();if(checkAcc())return;let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){inp.value=last;run()}else setTimeout(()=>inp.focus(),50)}
+function open(){reo.remove();if(!vp){vp=$('meta',{name:'viewport'});document.head.append(vp)}vp.content='width=device-width,initial-scale=1,maximum-scale=1';document.documentElement.style.overflow='hidden';document.body.append(root);fit();if(!entered){entered=1;T.measure('entrar: página → buscador')}avisoApp();if(checkAcc())return;let last='';try{last=sessionStorage.getItem('kyl_rut')||''}catch(e){}if(last&&!rows.length){if(!restore(last)){setQ(last);run()}}else{if(!last&&!rows.length&&!ini){ini=1;startView()}setTimeout(()=>inp.focus(),50)}}
 function close(){root.remove();document.documentElement.style.overflow='';if(vpOld!=null)vp.content=vpOld;if(window.__KYL_APP)document.body.append(reo)}
 window.__SM={open,close,search,acc:()=>{if(!root.isConnected)open();else checkAcc()}};window.__SMopen=r=>openImgs(r,{textContent:''});open();
 })();
